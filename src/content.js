@@ -11,7 +11,7 @@
     ttsEngine: "auto",
     elevenKey: "", elevenVoiceId: "21m00Tcm4TlvDq8ikWAM", elevenModel: "eleven_multilingual_v2",
     azureKey: "", azureRegion: "", azureVoice: "cs-CZ-VlastaNeural",
-    geminiKey: "", geminiSubs: true, recordVideo: false, recordAudio: false, translateName: false
+    geminiKey: "", geminiSubs: true, recordVideo: false, recordAudio: false, recordMp3: false, translateName: false
   };
   const END_TAIL_MS = 3000;   // po konci videa počkej, ať se dotáhne "ocásek" překladu do nahrávky
   const LANG_BCP = {
@@ -366,7 +366,7 @@
     if (settings.translateName && (settings.recordVideo || settings.recordAudio)) {
       try { __title = await translateTitle(__title, settings.targetLang); } catch (e) {}
     }
-    chrome.runtime.sendMessage({ type: "GEMINI_START", apiKey: settings.geminiKey, lang: settings.targetLang, recordVideo: settings.recordVideo, recordAudio: settings.recordAudio, title: __title }, (resp) => {
+    chrome.runtime.sendMessage({ type: "GEMINI_START", apiKey: settings.geminiKey, lang: settings.targetLang, recordVideo: settings.recordVideo, recordAudio: settings.recordAudio, recordMp3: settings.recordMp3, title: __title }, (resp) => {
       if (chrome.runtime.lastError || !resp || resp.error) {
         active = false; updateButtons();
         const err = (resp && resp.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || "chyba";

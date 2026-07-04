@@ -4,7 +4,7 @@ const DEFAULTS = {
   ttsEngine:"auto",
   elevenKey:"", elevenVoiceId:"21m00Tcm4TlvDq8ikWAM", elevenModel:"eleven_multilingual_v2",
   azureKey:"", azureRegion:"", azureVoice:"cs-CZ-VlastaNeural",
-  geminiKey:"", geminiSubs:true, recordVideo:false, recordAudio:false, translateName:false
+  geminiKey:"", geminiSubs:true, recordVideo:false, recordAudio:false, recordMp3:false, translateName:false
 };
 const $ = (id) => document.getElementById(id);
 let isActive = false;
@@ -36,7 +36,7 @@ function save() {
     elevenKey:$("elevenKey").value.trim(), elevenVoiceId:$("elevenVoice").value || DEFAULTS.elevenVoiceId, elevenModel:$("elevenModel").value,
     azureKey:$("azureKey").value.trim(), azureRegion:$("azureRegion").value.trim().toLowerCase(), azureVoice:$("azureVoice").value,
     geminiKey:$("geminiKey").value.trim(), geminiSubs:$("gsubs").checked,
-    recordVideo:$("grecV").checked, recordAudio:$("grecA").checked, translateName:$("grecName").checked
+    recordVideo:$("grecV").checked, recordAudio:$("grecA").checked, recordMp3:$("grecMp3").checked, translateName:$("grecName").checked
   }, flash);
 }
 
@@ -64,7 +64,7 @@ async function init() {
   $("elevenKey").value = s.elevenKey; $("elevenModel").value = s.elevenModel;
   $("azureKey").value = s.azureKey; $("azureRegion").value = s.azureRegion; $("azureVoice").value = s.azureVoice;
   $("geminiKey").value = s.geminiKey; $("gsubs").checked = s.geminiSubs;
-  $("grecV").checked = s.recordVideo; $("grecA").checked = s.recordAudio; $("grecName").checked = s.translateName;
+  $("grecV").checked = s.recordVideo; $("grecA").checked = s.recordAudio; $("grecMp3").checked = s.recordMp3; $("grecName").checked = s.translateName;
   $("elevenVoice").innerHTML = '<option value="' + s.elevenVoiceId + '">' + s.elevenVoiceId + ' (uložený)</option>';
   fillVoices(s.voiceURI);
   if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => fillVoices(s.voiceURI);
@@ -75,7 +75,7 @@ async function init() {
   $("back").addEventListener("click", () => { $("viewAdv").style.display = "none"; $("viewBasic").style.display = ""; });
 
   // ukládání
-  for (const id of ["lang","voice","mute","enabled","engine","elevenModel","elevenVoice","azureVoice","gsubs","grecV","grecA","grecName"]) $(id).addEventListener("change", save);
+  for (const id of ["lang","voice","mute","enabled","engine","elevenModel","elevenVoice","azureVoice","gsubs","grecV","grecA","grecMp3","grecName"]) $(id).addEventListener("change", save);
   for (const id of ["elevenKey","azureKey","azureRegion","geminiKey"]) $(id).addEventListener("change", save);
   $("engine").addEventListener("change", toggleBoxes);
   $("loadVoices").addEventListener("click", () => loadElevenVoices(s.elevenVoiceId));

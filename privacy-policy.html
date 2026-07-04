@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Dabing CZ – Zásady ochrany soukromí / Privacy Policy</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1a1a1a}
+  h1{font-size:1.6rem} h2{margin-top:2rem;font-size:1.2rem;border-bottom:1px solid #eee;padding-bottom:.3rem}
+  code{background:#f4f4f4;padding:.1rem .3rem;border-radius:4px}
+  .muted{color:#666;font-size:.9rem} a{color:#0b5fff}
+  hr{border:none;border-top:1px solid #eee;margin:3rem 0}
+</style>
+</head>
+<body>
+
+<h1>Zásady ochrany soukromí — YouTube Dabing CZ</h1>
+<p class="muted">Účinné od: 4. 7. 2026 · Kontakt: <a href="mailto:konigsmark@seznam.cz">konigsmark@seznam.cz</a></p>
+
+<p>YouTube Dabing CZ je rozšíření prohlížeče Chrome, které v reálném čase dabuje videa na YouTube do češtiny a dalších jazyků. Toto rozšíření <strong>neprovozuje žádný vlastní server</strong>, <strong>neshromažďuje osobní údaje</strong>, neobsahuje analytiku ani reklamu a data neprodává.</p>
+
+<h2>Jaká data zpracováváme a proč</h2>
+<ul>
+  <li><strong>Zvuk aktuální karty s videem</strong> (engine Google Gemini Live): zvuk se zachytí a streamuje do <strong>Google Gemini Live API</strong>, které vrátí přeložený hlas. Zvuk zpracováváme jen po dobu dabingu; my ho neukládáme.</li>
+  <li><strong>Zobrazené titulky</strong> (enginy Azure / ElevenLabs): text zobrazených titulků se odešle vybranému poskytovateli pro převod na řeč. Vestavěný hlas prohlížeče pracuje lokálně a nic neodesílá.</li>
+  <li><strong>Název videa</strong> (jen když zapnete „Přeložit název souboru"): odešle se do <strong>Google Translate</strong> pouze kvůli návrhu názvu ukládaného souboru.</li>
+  <li><strong>Vaše API klíče</strong> (Gemini / Azure / ElevenLabs): ukládají se <strong>lokálně</strong> přes <code>chrome.storage.sync</code> (mohou se synchronizovat v rámci vašeho účtu Google Chrome). <strong>Nikdy se neposílají nám</strong> — použijí se pouze pro přímé volání daného poskytovatele.</li>
+  <li><strong>Nahrávky</strong> (volitelné audio/video): ukládají se <strong>lokálně</strong> do vašeho počítače (složka Stažené). Nikam se nenahrávají.</li>
+</ul>
+
+<h2>Komu se data předávají</h2>
+<p>Podle enginu, který si nastavíte, se zvuk nebo text odesílá přímo jednomu z těchto poskytovatelů a řídí se jejich zásadami:</p>
+<ul>
+  <li>Google (Gemini Live, Google Translate) — <a href="https://policies.google.com/privacy">policies.google.com/privacy</a></li>
+  <li>Microsoft Azure (Speech) — <a href="https://privacy.microsoft.com/privacystatement">privacy.microsoft.com</a></li>
+  <li>ElevenLabs — <a href="https://elevenlabs.io/privacy">elevenlabs.io/privacy</a></li>
+</ul>
+<p>Žádná data se neodesílají autorovi rozšíření ani třetím stranám nad rámec poskytovatele, který právě dabuje.</p>
+
+<h2>Oprávnění a proč je potřebujeme</h2>
+<ul>
+  <li><code>tabCapture</code> — zachycení zvuku (a volitelně obrazu) karty pro překlad a případné nahrání.</li>
+  <li><code>offscreen</code> — spuštění překladu/nahrávání mimo obrazovku (technicky nutné v Manifest V3).</li>
+  <li><code>downloads</code> — uložení nahraného dabingu do vašeho počítače.</li>
+  <li><code>storage</code> — uložení vašeho nastavení a API klíčů.</li>
+  <li><code>activeTab</code> — spuštění dabingu na aktivní kartě po vašem kliknutí.</li>
+  <li>Přístup k doménám <code>youtube.com</code>, <code>generativelanguage.googleapis.com</code>, <code>*.tts.speech.microsoft.com</code>, <code>api.elevenlabs.io</code>, <code>translate.googleapis.com</code> — komunikace se službami dabingu/překladu.</li>
+</ul>
+
+<h2>Uchovávání údajů</h2>
+<p>My neuchováváme nic. Klíče a nastavení zůstávají ve vašem prohlížeči, dokud rozšíření neodinstalujete nebo je ručně nesmažete. Zpracování na straně poskytovatelů se řídí jejich zásadami.</p>
+
+<h2>Děti</h2>
+<p>Rozšíření není určeno dětem mladším 13 let a cíleně od nich nesbírá žádné údaje.</p>
+
+<h2>Změny</h2>
+<p>Tyto zásady můžeme aktualizovat; novou verzi zveřejníme na této stránce s novým datem účinnosti.</p>
+
+<hr>
+
+<h1>Privacy Policy — YouTube Dabing CZ</h1>
+<p class="muted">Effective: 2026-07-04 · Contact: <a href="mailto:konigsmark@seznam.cz">konigsmark@seznam.cz</a></p>
+
+<p>YouTube Dabing CZ is a Chrome extension that dubs YouTube videos into Czech and other languages in real time. It <strong>runs no server of its own</strong>, <strong>collects no personal data</strong>, contains no analytics or ads, and does not sell data.</p>
+
+<h2>What we process and why</h2>
+<ul>
+  <li><strong>Audio of the current video tab</strong> (Google Gemini Live engine): captured and streamed to <strong>Google Gemini Live API</strong>, which returns translated speech. Processed only while dubbing; we do not store it.</li>
+  <li><strong>On-screen subtitles</strong> (Azure / ElevenLabs engines): the displayed subtitle text is sent to your chosen provider for text-to-speech. The built-in browser voice works locally and sends nothing.</li>
+  <li><strong>Video title</strong> (only if you enable "Translate file name"): sent to <strong>Google Translate</strong> solely to suggest the saved file name.</li>
+  <li><strong>Your API keys</strong> (Gemini / Azure / ElevenLabs): stored <strong>locally</strong> via <code>chrome.storage.sync</code> (may sync within your Google Chrome account). <strong>Never sent to us</strong> — used only to call the provider directly.</li>
+  <li><strong>Recordings</strong> (optional audio/video): saved <strong>locally</strong> to your device (Downloads). Never uploaded.</li>
+</ul>
+
+<h2>Who receives data</h2>
+<p>Depending on the engine you configure, audio or text is sent directly to one of these providers, governed by their policies:</p>
+<ul>
+  <li>Google (Gemini Live, Google Translate) — <a href="https://policies.google.com/privacy">policies.google.com/privacy</a></li>
+  <li>Microsoft Azure (Speech) — <a href="https://privacy.microsoft.com/privacystatement">privacy.microsoft.com</a></li>
+  <li>ElevenLabs — <a href="https://elevenlabs.io/privacy">elevenlabs.io/privacy</a></li>
+</ul>
+<p>No data is sent to the extension's author or to any third party beyond the provider currently performing the dubbing.</p>
+
+<h2>Permissions</h2>
+<ul>
+  <li><code>tabCapture</code> — capture the tab's audio (and optionally video) for translation and optional recording.</li>
+  <li><code>offscreen</code> — run translation/recording off-screen (required in Manifest V3).</li>
+  <li><code>downloads</code> — save the recorded dub to your device.</li>
+  <li><code>storage</code> — store your settings and API keys.</li>
+  <li><code>activeTab</code> — start dubbing on the active tab after you click.</li>
+  <li>Host access to <code>youtube.com</code>, <code>generativelanguage.googleapis.com</code>, <code>*.tts.speech.microsoft.com</code>, <code>api.elevenlabs.io</code>, <code>translate.googleapis.com</code> — to talk to the dubbing/translation services.</li>
+</ul>
+
+<h2>Retention, children, changes</h2>
+<p>We retain nothing. Keys and settings remain in your browser until you uninstall or clear them. Not directed to children under 13. We may update this policy; changes are posted here with a new effective date.</p>
+
+</body>
+</html>

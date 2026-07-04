@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Dabing CZ",
-  "version": "0.14.5",
+  "version": "0.15.0",
   "description": "Dabuje YouTube videa do češtiny (a dalších jazyků) v reálném čase. Automaticky volí levný engine podle titulků, jinak Gemini Live (audio→audio).",
   "permissions": [
     "activeTab",

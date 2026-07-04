@@ -16,7 +16,7 @@ const SILENCE_HOLD_MS = 800;   // po posledním zvuku ještě chvíli posílej (
 let lastVoiceTs = 0, gatedMs = 0;
 
 // nahrávání
-let recVideoOn = false, recAudioOn = false;
+let recVideoOn = false, recAudioOn = false, recMp3On = false;
 let videoRec = null, videoChunks = [], recDest = null;
 let pcmTap = null, recPcm = [];
 
@@ -31,9 +31,9 @@ function report(kind, text) {
 }
 
 let recBase = "youtube-dabing";
-async function start({ streamId, apiKey, lang, recordVideo, recordAudio, title }) {
+async function start({ streamId, apiKey, lang, recordVideo, recordAudio, recordMp3, title }) {
   await stop();
-  recVideoOn = !!recordVideo; recAudioOn = !!recordAudio;
+  recVideoOn = !!recordVideo; recAudioOn = !!recordAudio; recMp3On = !!recordMp3;
   recBase = safeName(title) + "-dabing";
 
   const gum = { audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } } };
@@ -185,12 +185,29 @@ function saveVideo() {
   report("info", "Video uloženo (" + Math.round(blob.size / 1048576) + " MB).");
   videoChunks = [];
 }
-function saveAudioWav() {
+function saveAudio() {
   if (!recPcm.length) return;
-  const blob = encodeWav(recPcm, outCtx ? outCtx.sampleRate : 48000);
-  download(blob, recBase + ".wav");
-  report("info", "Audio (WAV) uloženo (" + Math.round(blob.size / 1048576) + " MB).");
+  const rate = outCtx ? outCtx.sampleRate : 48000;
+  let blob, ext;
+  if (recMp3On && typeof lamejs !== "undefined") { blob = encodeMp3(recPcm, rate); ext = "mp3"; }
+  else { blob = encodeWav(recPcm, rate); ext = "wav"; }
+  download(blob, recBase + "." + ext);
+  report("info", "Audio (" + ext.toUpperCase() + ") uloženo (" + Math.round(blob.size / 1048576) + " MB).");
   recPcm = [];
+}
+function encodeMp3(chunks, rate) {
+  let len = 0; for (const c of chunks) len += c.length;
+  const pcm = new Int16Array(len); let o = 0;
+  for (const c of chunks) { for (let i = 0; i < c.length; i++) { let s = Math.max(-1, Math.min(1, c[i])); pcm[o++] = s < 0 ? s * 0x8000 : s * 0x7fff; } }
+  const enc = new lamejs.Mp3Encoder(1, rate, 128);
+  const bs = 1152, out = [];
+  for (let i = 0; i < pcm.length; i += bs) {
+    const buf = enc.encodeBuffer(pcm.subarray(i, i + bs));
+    if (buf.length > 0) out.push(new Uint8Array(buf));
+  }
+  const end = enc.flush();
+  if (end.length > 0) out.push(new Uint8Array(end));
+  return new Blob(out, { type: "audio/mpeg" });
 }
 function encodeWav(chunks, rate) {
   let len = 0; for (const c of chunks) len += c.length;
@@ -228,8 +245,8 @@ async function stop() {
   audioBuffered.length = 0;
   // dokonči nahrávky (video přes onstop, audio rovnou)
   if (videoRec && videoRec.state !== "inactive") { try { videoRec.stop(); } catch (e) {} }
-  if (recAudioOn) { try { saveAudioWav(); } catch (e) {} }
-  recAudioOn = false; recVideoOn = false;
+  if (recAudioOn) { try { saveAudio(); } catch (e) {} }
+  recAudioOn = false; recVideoOn = false; recMp3On = false;
   try { if (ws) ws.close(); } catch (e) {} ws = null;
   try { if (pcmTap) pcmTap.disconnect(); } catch (e) {} pcmTap = null;
   try { if (outGain) outGain.disconnect(); } catch (e) {} outGain = null;

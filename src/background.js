@@ -128,7 +128,7 @@ async function startGemini(msg, sender) {
     streamId = await getStreamId(tabId);
   }
   geminiTabId = tabId;
-  chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, recordVideo: !!msg.recordVideo, recordAudio: !!msg.recordAudio, title: msg.title || "" });
+  chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, recordVideo: !!msg.recordVideo, recordAudio: !!msg.recordAudio, recordMp3: !!msg.recordMp3, title: msg.title || "" });
   return { ok: true };
 }
 async function stopGemini() {
