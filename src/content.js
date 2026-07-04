@@ -8,16 +8,25 @@
   const DEFAULTS = {
     enabled: false, targetLang: "cs", rate: 1.1, pitch: 1.0,
     volume: 1.0, voiceURI: "", muteOriginal: true, duckVolume: 0.2,
-    ttsEngine: "builtin",
+    ttsEngine: "auto",
     elevenKey: "", elevenVoiceId: "21m00Tcm4TlvDq8ikWAM", elevenModel: "eleven_multilingual_v2",
     azureKey: "", azureRegion: "", azureVoice: "cs-CZ-VlastaNeural",
-    geminiKey: "", geminiSubs: true, recordVideo: false, recordAudio: false
+    geminiKey: "", geminiSubs: true, recordVideo: false, recordAudio: false, translateName: false
   };
-  const LANG_BCP = { cs: "cs-CZ", en: "en-US", de: "de-DE", sk: "sk-SK", pl: "pl-PL", es: "es-ES" };
+  const END_TAIL_MS = 3000;   // po konci videa počkej, ať se dotáhne "ocásek" překladu do nahrávky
+  const LANG_BCP = {
+    cs: "cs-CZ", en: "en-US", de: "de-DE", sk: "sk-SK", pl: "pl-PL", es: "es-ES",
+    fr: "fr-FR", it: "it-IT", pt: "pt-PT", nl: "nl-NL", ru: "ru-RU", uk: "uk-UA",
+    ro: "ro-RO", hu: "hu-HU", el: "el-GR", tr: "tr-TR", sv: "sv-SE", da: "da-DK",
+    fi: "fi-FI", no: "nb-NO", bg: "bg-BG", hr: "hr-HR", sr: "sr-RS", sl: "sl-SI",
+    lt: "lt-LT", lv: "lv-LV", et: "et-EE", ja: "ja-JP", ko: "ko-KR", zh: "zh-CN",
+    hi: "hi-IN", ar: "ar-SA", he: "he-IL", id: "id-ID", vi: "vi-VN", th: "th-TH"
+  };
 
   let settings = { ...DEFAULTS };
   let active = false;
   let video = null, prevVolume = null, injected = false;
+  let activeEngine = null;   // skutečně použitý engine (kvůli režimu "auto")
   let capObserver = null, capTimer = null, flushTimer = null, spokenWords = [], pending = "", noCapTimer = null, keepAlive = null;
 
   const queue = [];
@@ -37,8 +46,8 @@
     updateButtons();
   });
   chrome.runtime.onMessage.addListener((msg, _s, send) => {
-    if (msg && msg.type === "DABING_TOGGLE") { toggle(); send({ active }); }
-    if (msg && msg.type === "DABING_STATUS") send({ active, videoId: getVideoId() });
+    if (msg && msg.type === "DABING_TOGGLE") { Promise.resolve(toggle()).then(() => send({ active })); return true; }
+    if (msg && msg.type === "DABING_STATUS") { send({ active, videoId: getVideoId() }); return; }
     if (msg && msg.type === "DABING_GEMINI_STATUS") {
       if (msg.kind === "err") toast("Gemini: " + msg.text);
       else if (msg.kind === "info") toast("Gemini: " + msg.text);
@@ -135,14 +144,54 @@
     clearTimeout(capTimer); clearTimeout(flushTimer);
   }
 
+  // === HYBRIDNÍ AUTO-ENGINE ===
+  // Skutečně použitý engine (v režimu "auto" se dopočítá při zapnutí).
+  function curEngine() { return activeEngine || settings.ttsEngine; }
+
+  // Zeptej se stránky (inject.js) na seznam titulkových stop videa.
+  function queryTracks() {
+    return new Promise((resolve) => {
+      injectPageScript();
+      const id = Math.random().toString(36).slice(2);
+      let done = false;
+      function h(ev) {
+        if (ev.source !== window || !ev.data || ev.data.__dabing !== "res" || ev.data.id !== id) return;
+        window.removeEventListener("message", h); done = true; resolve(ev.data.tracks || []);
+      }
+      window.addEventListener("message", h);
+      let tries = 0;
+      const ping = () => { if (done) return; window.postMessage({ __dabing: "req", id }, "*"); if (++tries < 6) setTimeout(ping, 300); };
+      ping();
+      setTimeout(() => { if (!done) { window.removeEventListener("message", h); resolve([]); } }, 2500);
+    });
+  }
+
+  // Rozhodni engine: má-li video titulky a jazyk je čeština → levné (Azure/vestavěný),
+  // jinak Gemini Live (jediný, kdo umí bez titulků a jakýkoli jazyk).
+  function resolveEngine(tracks) {
+    const eng = settings.ttsEngine;
+    if (eng !== "auto") return eng;
+    const lang = settings.targetLang || "cs";
+    const hasCaptions = !!(tracks && tracks.length);
+    const azureOK = !!(settings.azureKey && settings.azureRegion);
+    const geminiOK = !!settings.geminiKey;
+    if (lang !== "cs") {
+      // mimo češtinu je spolehlivý jen Gemini (Azure hlas je český, vestavěný závisí na OS)
+      return geminiOK ? "gemini" : "builtin";
+    }
+    if (hasCaptions) return azureOK ? "azure" : "builtin";   // levné / zdarma
+    return geminiOK ? "gemini" : "builtin";                    // bez titulků → Gemini
+  }
+
   function isCloud() {
-    return (settings.ttsEngine === "elevenlabs" && settings.elevenKey && settings.elevenVoiceId) ||
-           (settings.ttsEngine === "azure" && settings.azureKey && settings.azureRegion);
+    const e = curEngine();
+    return (e === "elevenlabs" && settings.elevenKey && settings.elevenVoiceId) ||
+           (e === "azure" && settings.azureKey && settings.azureRegion);
   }
   function fetchCloudAudio(text) {
     return new Promise((resolve) => {
       let msg;
-      if (settings.ttsEngine === "elevenlabs")
+      if (curEngine() === "elevenlabs")
         msg = { type: "ELEVEN_TTS", apiKey: settings.elevenKey, voiceId: settings.elevenVoiceId, modelId: settings.elevenModel, text };
       else
         msg = { type: "AZURE_TTS", key: settings.azureKey, region: settings.azureRegion, voice: settings.azureVoice, text, rate: settings.rate };
@@ -274,21 +323,50 @@
   function attachVideo() {
     const v = document.querySelector("video.html5-main-video, video.video-stream, video");
     if (v && v !== video) {
-      if (video) { video.removeEventListener("seeking", onSeek); video.removeEventListener("pause", onPause); video.removeEventListener("play", onPlay); }
+      if (video) { video.removeEventListener("seeking", onSeek); video.removeEventListener("pause", onPause); video.removeEventListener("play", onPlay); video.removeEventListener("ended", onEnded); }
       video = v;
       video.addEventListener("seeking", onSeek);
       video.addEventListener("pause", onPause);
       video.addEventListener("play", onPlay);
+      video.addEventListener("ended", onEnded);
     }
     return video;
   }
   function onSeek() { if (!active) return; resetCaptions(); clearSpeech(); }
   function onPause() { if (active && window.speechSynthesis) window.speechSynthesis.pause(); }
   function onPlay() { if (active && window.speechSynthesis) window.speechSynthesis.resume(); }
+  // === AUTO-STOP === po konci videa zastav dabing (uloží nahrávku, šetří Gemini kredit)
+  let endTimer = null;
+  function onEnded() {
+    if (!active) return;
+    if (endTimer) clearTimeout(endTimer);
+    toast("Video skončilo – dabing se za chvíli zastaví a uloží se nahrávka.");
+    endTimer = setTimeout(() => {
+      endTimer = null;
+      const atEnd = !video || video.ended || (video.duration && video.currentTime >= video.duration - 0.7);
+      if (active && atEnd) disable();   // pokud sis přetočil zpět / pustil dál, nezastavuj
+    }, END_TAIL_MS);
+  }
 
-  function enableGemini() {
+  // Přelož název (přes background) pro název ukládaného souboru; při chybě vrať originál.
+  function translateTitle(text, tl) {
+    return new Promise((resolve) => {
+      if (!text || !tl) { resolve(text); return; }
+      try {
+        chrome.runtime.sendMessage({ type: "TRANSLATE_TEXT", text, tl }, (resp) => {
+          if (chrome.runtime.lastError || !resp || resp.error || !resp.text) resolve(text);
+          else resolve(resp.text);
+        });
+      } catch (e) { resolve(text); }
+    });
+  }
+  async function enableGemini() {
     active = true; updateButtons();
-    chrome.runtime.sendMessage({ type: "GEMINI_START", apiKey: settings.geminiKey, lang: settings.targetLang, recordVideo: settings.recordVideo, recordAudio: settings.recordAudio, title: getVideoTitle() }, (resp) => {
+    let __title = getVideoTitle();
+    if (settings.translateName && (settings.recordVideo || settings.recordAudio)) {
+      try { __title = await translateTitle(__title, settings.targetLang); } catch (e) {}
+    }
+    chrome.runtime.sendMessage({ type: "GEMINI_START", apiKey: settings.geminiKey, lang: settings.targetLang, recordVideo: settings.recordVideo, recordAudio: settings.recordAudio, title: __title }, (resp) => {
       if (chrome.runtime.lastError || !resp || resp.error) {
         active = false; updateButtons();
         const err = (resp && resp.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || "chyba";
@@ -301,10 +379,28 @@
       }
     });
   }
-  function enable() {
-    if (settings.ttsEngine === "gemini") { if (!settings.geminiKey) { toast("Zadej Gemini API klíč v nastavení."); return; } enableGemini(); return; }
+  async function enable() {
+    // === HYBRIDNÍ AUTO-ENGINE === vyber engine podle titulků a jazyka
+    let tracks = [];
+    if (settings.ttsEngine === "auto") { try { tracks = await queryTracks(); } catch (e) {} }
+    activeEngine = resolveEngine(tracks);
+
+    if (activeEngine === "gemini") {
+      if (!settings.geminiKey) {
+        toast(settings.ttsEngine === "auto"
+          ? "Auto: video nemá titulky a chybí Gemini klíč. Zadej klíč, nebo zapni CC (titulky)."
+          : "Zadej Gemini API klíč v nastavení.");
+        activeEngine = null; return;
+      }
+      if (settings.ttsEngine === "auto") toast("Auto: bez titulků → Gemini Live (placené).");
+      enableGemini();
+      return;
+    }
+
+    // titulkové enginy (azure / elevenlabs / vestavěný)
     attachVideo();
     resetCaptions(); warned = false; queue.length = 0;
+    if (settings.ttsEngine === "auto") requestEnable();   // zapni CC + překlad do cílového jazyka
     startCaptionWatch();
     startKeepAlive();
     if (settings.muteOriginal && video) {
@@ -315,15 +411,20 @@
     }
     active = true;
     updateButtons();
+    if (settings.ttsEngine === "auto") {
+      const name = activeEngine === "azure" ? "Azure (levné)" : activeEngine === "elevenlabs" ? "ElevenLabs" : "vestavěný hlas (zdarma)";
+      toast("Auto: titulky → " + name + ".");
+    }
     clearTimeout(noCapTimer);
     noCapTimer = setTimeout(() => {
       if (active && !readCaptionText() && !queue.length) {
-        toast("Nevidím titulky. Zapni je tlačítkem Titulky (CC). Pro češtinu: ozubené kolečko -> Titulky -> Automaticky přeložit -> Čeština.");
+        toast("Nevidím titulky. Zapni je tlačítkem Titulky (CC). Pro češtinu: ozubené kolečko → Titulky → Automaticky přeložit → Čeština.");
       }
     }, 3000);
   }
   function disable() {
     active = false;
+    activeEngine = null;
     try { chrome.runtime.sendMessage({ type: "GEMINI_STOP" }); } catch (e) {}
     clearSub();
     stopCaptionWatch(); stopKeepAlive();
@@ -337,7 +438,7 @@
     }
     updateButtons();
   }
-  function toggle() { if (active) disable(); else enable(); }
+  function toggle() { return active ? disable() : enable(); }
 
   function svgIcon() {
     return `<svg height="100%" viewBox="0 0 36 36" width="100%" fill="currentColor" aria-hidden="true">

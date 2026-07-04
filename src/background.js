@@ -4,8 +4,22 @@ chrome.runtime.onMessage.addListener((msg, _s, send) => {
   if (msg.type === "ELEVEN_TTS")   { elevenTTS(msg).then(send).catch((e)=>send({error:errstr(e)})); return true; }
   if (msg.type === "ELEVEN_VOICES"){ elevenVoices(msg.apiKey).then(send).catch((e)=>send({error:errstr(e)})); return true; }
   if (msg.type === "AZURE_TTS")    { azureTTS(msg).then(send).catch((e)=>send({error:errstr(e)})); return true; }
+  if (msg.type === "TRANSLATE_TEXT"){ translateText(msg.text, msg.tl).then(send).catch((e)=>send({error:errstr(e)})); return true; }
 });
 const errstr = (e) => String((e && e.message) || e);
+
+// ---- Překlad textu (bezplatný Google endpoint, jen pro název souboru) ----
+async function translateText(text, tl) {
+  if (!text || !tl) return { text: text || "" };
+  try {
+    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + encodeURIComponent(tl) + "&dt=t&q=" + encodeURIComponent(text);
+    const r = await fetch(url);
+    if (!r.ok) return { text };
+    const j = await r.json();
+    const out = ((j && j[0]) || []).map((seg) => (seg && seg[0]) || "").join("");
+    return { text: out || text };
+  } catch (e) { return { text }; }
+}
 
 function bufToB64(buf) {
   const bytes = new Uint8Array(buf); let bin = "";

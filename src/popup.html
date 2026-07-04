@@ -20,10 +20,44 @@
     <div class="row">
       <label for="lang">Výstupní jazyk</label>
       <select id="lang">
-        <option value="cs">Čeština</option><option value="en">Angličtina</option>
-        <option value="de">Němčina</option><option value="sk">Slovenština</option>
-        <option value="pl">Polština</option><option value="es">Španělština</option>
+        <option value="cs">Čeština</option>
+        <option value="sk">Slovenština</option>
+        <option value="en">Angličtina</option>
+        <option value="de">Němčina</option>
+        <option value="pl">Polština</option>
+        <option value="es">Španělština</option>
+        <option value="fr">Francouzština</option>
+        <option value="it">Italština</option>
+        <option value="pt">Portugalština</option>
+        <option value="nl">Nizozemština</option>
+        <option value="ru">Ruština</option>
+        <option value="uk">Ukrajinština</option>
+        <option value="ro">Rumunština</option>
+        <option value="hu">Maďarština</option>
+        <option value="el">Řečtina</option>
+        <option value="tr">Turečtina</option>
+        <option value="sv">Švédština</option>
+        <option value="da">Dánština</option>
+        <option value="fi">Finština</option>
+        <option value="no">Norština</option>
+        <option value="bg">Bulharština</option>
+        <option value="hr">Chorvatština</option>
+        <option value="sr">Srbština</option>
+        <option value="sl">Slovinština</option>
+        <option value="lt">Litevština</option>
+        <option value="lv">Lotyština</option>
+        <option value="et">Estonština</option>
+        <option value="ja">Japonština</option>
+        <option value="ko">Korejština</option>
+        <option value="zh">Čínština</option>
+        <option value="hi">Hindština</option>
+        <option value="ar">Arabština</option>
+        <option value="he">Hebrejština</option>
+        <option value="id">Indonéština</option>
+        <option value="vi">Vietnamština</option>
+        <option value="th">Thajština</option>
       </select>
+      <small class="hint">Plný seznam jazyků funguje s enginem Google (Gemini Live). Azure/vestavěný hlas závisí na dostupnosti hlasu pro daný jazyk.</small>
     </div>
     <div class="row"><label for="rate">Rychlost: <span id="rateVal"></span></label><input type="range" id="rate" min="0.5" max="2" step="0.1"></div>
     <p id="status" class="status"></p>
@@ -37,6 +71,7 @@
     <div class="row">
       <label for="engine">Hlasový engine</label>
       <select id="engine">
+        <option value="auto">Automaticky (levné: titulky → Azure, jinak Gemini)</option>
         <option value="gemini">Google (Gemini Live) – dabing audio→audio</option>
         <option value="azure">Microsoft Natural přes Azure</option>
         <option value="elevenlabs">ElevenLabs (placené)</option>
@@ -83,6 +118,7 @@
       <div class="row check"><label><input type="checkbox" id="gsubs"> Titulek s přepisem hlasu</label></div>
       <div class="row check"><label><input type="checkbox" id="grecV"> Nahrávat VIDEO (.webm)</label></div>
       <div class="row check"><label><input type="checkbox" id="grecA"> Nahrávat AUDIO (.wav)</label></div>
+      <div class="row check"><label><input type="checkbox" id="grecName"> Přeložit název souboru do cílového jazyka</label></div>
     </div>
 
     <div class="row"><label for="pitch">Výška (vestavěný): <span id="pitchVal"></span></label><input type="range" id="pitch" min="0.5" max="2" step="0.1"></div>
