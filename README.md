@@ -5,6 +5,8 @@ přímo v přehrávači. Vedle tlačítka titulků (CC) přidá tlačítko **DAB
 originál a pustí český překlad. Nabízí několik hlasových enginů – od zdarma vestavěného hlasu až po
 **skutečný real‑time AI dabing audio→audio přes Google Gemini Live**.
 
+> 🔑 **Jak získat API klíče (Gemini, Azure, ElevenLabs):** podrobný krok‑za‑krokem návod najdeš v **[NAVOD-API-klice.md](NAVOD-API-klice.md)** · [English](API-keys-guide_EN.md).
+
 ## Hlasové enginy
 
 V nastavení si vybíráš engine (pořadí: Google / Azure / ElevenLabs / vestavěný):
