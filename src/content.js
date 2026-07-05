@@ -541,20 +541,23 @@
     if (!gTop && !gBottom) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "dabing-cz-subs"; }
     if (el.parentElement !== host) host.appendChild(el);
-    // jen nová věta + změř počet řádků; nic se neořezává (žádné "…")
+    // změř, kolik řádků zabere nejnovější věta (gTop); nic se neořezává (žádné "…")
     el.innerHTML = "";
     el.appendChild(document.createTextNode(gTop || ""));
     const lh = parseFloat(getComputedStyle(el).lineHeight) || 38;
-    const topLines = Math.round(el.offsetHeight / lh);
-    // předchozí větu přidej jen když se nová vejde na jeden řádek
-    if (gBottom && topLines <= 1) {
+    const newLines = Math.round(el.offsetHeight / lh);
+    // nejnovější věta patří DOLŮ; předchozí (gBottom) přidej NAD ni,
+    // ale jen když se nová vejde na jeden řádek
+    if (gBottom && newLines <= 1) {
+      el.innerHTML = "";
+      el.appendChild(document.createTextNode(gBottom));   // předchozí – nahoře
       el.appendChild(document.createElement("br"));
-      el.appendChild(document.createTextNode(gBottom));
+      el.appendChild(document.createTextNode(gTop));       // nejnovější – dole
     }
   }
   function pushLine(str) {
     str = (str || "").trim(); if (!str) return;
-    gBottom = gTop; gTop = str;   // nová věta nahoru, předchozí dolů
+    gBottom = gTop; gTop = str;   // gTop = nejnovější (dole), gBottom = předchozí (nahoře)
     renderSub();
   }
   function onGeminiTranscript(t) {
