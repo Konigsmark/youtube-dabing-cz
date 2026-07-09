@@ -18,3 +18,9 @@ YT API Youtube.txt
 *.key
 .env
 secrets.*
+
+# interní strategie – nepushovat
+MONETIZACE-plan.md
+
+# generovaná Store verze
+build/

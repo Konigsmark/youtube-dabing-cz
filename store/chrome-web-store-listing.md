@@ -36,7 +36,7 @@ YouTube Dabing CZ přidá do přehrávače tlačítko **DAB**, které video nada
 
 Režim **Automaticky** zvolí levný engine, když má video titulky, jinak sáhne po Gemini.
 
-Další funkce: zeslabení originálu během dabingu, vlastní titulek s přepisem, volitelné uložení dabingu do MP3/WAV, automatické zastavení na konci videa.
+Další funkce: zeslabení originálu během dabingu, vlastní titulek s přepisem, automatické zastavení na konci videa.
 
 Rozšíření **nepoužívá žádný vlastní server**, neobsahuje reklamu ani analytiku a vaše API klíče zůstávají jen ve vašem prohlížeči.
 
@@ -45,7 +45,7 @@ YouTube Dabing CZ adds a **DAB** button to the player that dubs the video into C
 
 Four voice engines: **Google Gemini Live** (true audio-to-audio, no subtitles needed), **Microsoft Azure** (natural Czech voices from subtitles), **ElevenLabs** (neural, paid), and a **built-in** browser voice (free). An **Automatic** mode picks the cheap engine when subtitles exist, otherwise Gemini.
 
-Extras: duck the original audio while dubbing, an on-screen transcript caption, optional MP3/WAV export of the dub, auto-stop at the end of the video. No server of our own, no ads, no analytics; your API keys stay in your browser.
+Extras: duck the original audio while dubbing, an on-screen transcript caption, auto-stop at the end of the video. No server of our own, no ads, no analytics; your API keys stay in your browser.
 
 ---
 
@@ -59,10 +59,9 @@ Jediným účelem rozšíření je **dabovat/přeložit mluvené slovo videa na 
 
 - **tabCapture** — Zachycení zvuku aktuální karty s videem, aby se dal přeložit v reálném čase (a volitelně uložit uživatelův dabing). Bez toho nelze dabovat obsah bez titulků.
 - **offscreen** — V Manifest V3 nemá service worker přístup k audio API; překlad a přehrávání zvuku běží v offscreen dokumentu.
-- **downloads** — Uložení nadabovaného audia/videa do počítače uživatele na jeho pokyn.
 - **storage** — Uložení nastavení uživatele a jeho vlastních API klíčů lokálně.
 - **activeTab** — Spuštění dabingu na kartě, kterou má uživatel otevřenou, po jeho kliknutí na ikonu.
-- **Host permissions** (`youtube.com`, `generativelanguage.googleapis.com`, `*.tts.speech.microsoft.com`, `api.elevenlabs.io`, `translate.googleapis.com`) — Komunikace se službami, které provádějí překlad/syntézu řeči; uživatel si engine volí sám.
+- **Host permissions** (`youtube.com`, `generativelanguage.googleapis.com`, `*.tts.speech.microsoft.com`, `api.elevenlabs.io`) — Komunikace se službami, které provádějí překlad/syntézu řeči; uživatel si engine volí sám.
 
 ---
 

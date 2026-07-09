@@ -28,9 +28,6 @@ V nastavení si vybíráš engine (pořadí: Google / Azure / ElevenLabs / vesta
 - Výstupní jazyk: čeština, angličtina, němčina, slovenština, polština, španělština.
 - **Zeslabení originálu** během dabingu (výchozí 20 %, nastavitelné).
 - **Vlastní titulek** s přepisem dabovaného hlasu (žlutý, 2 řádky, rolování po větách) – u Gemini enginu.
-- **Nahrávání do souboru** (Gemini engine): ulož si přehrané **VIDEO** (`.webm`, obraz + český zvuk)
-  a/nebo **AUDIO** (`.wav`, jen dabing pro střih). Soubory se pojmenují podle názvu videa:
-  `Název videa-dabing.webm` / `.wav`. Zaplatíš jen jedno přehrání, soubor pak používáš zdarma.
 
 ## Instalace (nezabalená / vývojová)
 
@@ -46,7 +43,7 @@ V nastavení si vybíráš engine (pořadí: Google / Azure / ElevenLabs / vesta
 
 1. Vytvoř si API klíč na **aistudio.google.com/apikey**.
 2. V **Možnostech** rozšíření: engine = *Google (Gemini Live)*, vlož klíč, ulož.
-3. Zaškrtni, jestli chceš titulek a/nebo nahrávání do souboru.
+3. Volitelně zapni vlastní titulek s přepisem.
 
 ## Náklady (Gemini Live, orientačně)
 
@@ -63,7 +60,7 @@ youtube-dabing-cz/
     ├── content.js     – tlačítka, titulky, řízení enginů
     ├── content.css
     ├── background.js  – řízení Gemini (tabCapture, offscreen)
-    ├── offscreen.js   – zachyt zvuku/obrazu, Gemini WS, přehrání, nahrávání souborů
+    ├── offscreen.js   – zachycení zvuku karty, Gemini WS, přehrání překladu
     ├── inject.js      – ovládání hlasitosti přehrávače
     ├── popup.html/js
     ├── options.html/js
