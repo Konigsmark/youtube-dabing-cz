@@ -46,3 +46,6 @@ testy/*.srt
 testy/test-prepis.md
 # dočasné soubory Wordu
 ~$*
+
+# interní rozbory
+dokumentace/*.docx
