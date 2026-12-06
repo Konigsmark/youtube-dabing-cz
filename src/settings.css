@@ -1,0 +1,18 @@
+html{width:auto;height:auto;min-height:100%;position:static;overflow:auto;background:#090f16}
+body.settings-page{width:100%;height:auto;min-height:100vh;max-height:none;overflow:visible;background:radial-gradient(ellipse at 50% 0%,#143329 0,transparent 580px),#090f16}
+.settings-page .app-header{width:100%;padding:24px max(24px,calc((100% - 720px)/2));background:#0a121bcc;border-bottom:1px solid #ffffff0c}
+.settings-page main{flex:1 0 auto;width:min(100%,768px);margin:0 auto;padding:36px 24px 48px;overflow:visible}
+.settings-page .settings-heading{margin-bottom:12px}
+.settings-page .settings-heading h1{font-size:32px;letter-spacing:-1px}
+.settings-intro{color:var(--muted);line-height:1.6;margin:0 0 24px}
+.settings-page .settings-card{padding:24px;margin-top:20px;border-radius:20px}
+.settings-page .language-row{padding:16px 20px;margin-bottom:0}
+.settings-page .settings-card h2{font-size:17px}
+.settings-page .field{margin-top:20px}
+.api-key-link{color:var(--accent);font-weight:600;text-underline-offset:3px}
+.api-key-link:hover{color:var(--accent-strong)}
+.api-key-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:2px}
+.settings-page input[type=password],.settings-page input[type=text],.settings-page select{min-height:44px}
+.settings-page .app-footer{width:min(100%,768px);margin:0 auto;padding:20px 24px;border-top:1px solid #ffffff0c;background:transparent}
+.settings-page .settings-intro,.settings-page .setting-description,.settings-page .field small{font-size:13px}
+@media(max-width:480px){.settings-page .app-header{padding:18px}.settings-page main{padding:24px 16px}.settings-page .settings-card{padding:18px}.settings-page .language-row{gap:8px}.settings-page .language-row select{max-width:52%}.settings-page .brand-caption{font-size:8px}.settings-page .app-header>.pill{font-size:9px}}

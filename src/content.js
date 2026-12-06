@@ -8,10 +8,10 @@
   const DEFAULTS = {
     enabled: false, targetLang: "cs", rate: 1.1, pitch: 1.0,
     volume: 1.0, voiceURI: "", muteOriginal: true, duckVolume: 0.2,
-    ttsEngine: "auto",
+    ttsEngine: "gemini",
     elevenKey: "", elevenVoiceId: "21m00Tcm4TlvDq8ikWAM", elevenModel: "eleven_multilingual_v2",
     azureKey: "", azureRegion: "", azureVoice: "cs-CZ-VlastaNeural",
-    geminiKey: "", geminiSubs: true, recordVideo: false, recordAudio: false, recordMp3: false, translateName: false
+    geminiKey: "", geminiSubs: true
   };
   const END_TAIL_MS = 3000;   // po konci videa počkej, ať se dotáhne "ocásek" překladu do nahrávky
   const LANG_BCP = {
@@ -25,8 +25,12 @@
 
   let settings = { ...DEFAULTS };
   let active = false;
+  let geminiError = "", geminiState = "idle";
   let video = null, prevVolume = null, injected = false;
   let activeEngine = null;   // skutečně použitý engine (kvůli režimu "auto")
+  const ENGINE_NAMES = {gemini:'Gemini Live Translate 3.5',auto:'Automaticky podle titulků',azure:'Azure',elevenlabs:'ElevenLabs',builtin:'Hlas prohlížeče'};
+  let modeRevision = 0, modeWork = Promise.resolve(), wantedActive = false, changingMode = false, speechGeneration = 0;
+  let fullStartWork = null;
   let capObserver = null, capTimer = null, flushTimer = null, spokenWords = [], pending = "", noCapTimer = null, keepAlive = null;
 
   const queue = [];
@@ -42,14 +46,38 @@
   }
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
-    for (const k of Object.keys(c)) settings[k] = c[k].newValue;
+    for (const k of Object.keys(c)) settings[k] = c[k].newValue ?? DEFAULTS[k];
+    if ((c.ttsEngine || c.targetLang) && (active || wantedActive || fullVideo.run)) {
+      void changeMode(true).catch(()=>{});
+    }
     updateButtons();
   });
+  const fullVideo = new FullVideoDubbing({
+    video: () => attachVideo(), id: getVideoId, title: getVideoTitle,
+    ad: () => !!document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting'),
+    settings: async () => { await loadSettings(); return settings; },
+    send: msg => chrome.runtime.sendMessage(msg), show: toast,
+    active: value => { active = value; activeEngine = value ? 'gemini' : null; updateButtons(); }
+  });
   chrome.runtime.onMessage.addListener((msg, _s, send) => {
-    if (msg && msg.type === "DABING_TOGGLE") { Promise.resolve(toggle()).then(() => send({ active })); return true; }
-    if (msg && msg.type === "DABING_STATUS") { send({ active, videoId: getVideoId() }); return; }
+    if (msg?.type === 'DABING_FULL_START') {
+      if (active || changingMode || wantedActive || fullVideo.run) { send({error:'Nejdřív zastav současný dabing.'}); return; }
+      geminiError = ""; geminiState = "connecting";
+      const work=fullVideo.start();fullStartWork=work;
+      work.then(()=>send({ok:true,active})).catch(e=>{fullVideo.text=e.message;send({error:e.message});}).finally(()=>{if(fullStartWork===work)fullStartWork=null;});return true;
+    }
+    if (msg?.type === 'DABING_FULL_STATUS') { send(fullVideo.status()); return; }
+    if (msg?.type === 'DABING_FULL_CANCEL') { changeMode(false).then(()=>send({ok:true})).catch(e=>send({error:e.message})); return true; }
+
+    if (msg && msg.type === "DABING_TOGGLE") { toggle().then(() => send({active})).catch(e=>send({active,error:e.message})); return true; }
+    if (msg && msg.type === "DABING_STATUS") { send({ active, changingMode, selectedEngine:settings.ttsEngine, videoId: getVideoId(), error: geminiError, engine: activeEngine, geminiState, videoTitle: getVideoTitle(), duration: video?.duration || 0 }); return; }
     if (msg && msg.type === "DABING_GEMINI_STATUS") {
-      if (msg.kind === "err") toast("Gemini: " + msg.text);
+      if (activeEngine !== 'gemini' && !fullVideo.run) return;
+      if (msg.kind === "ready") geminiState = "ready";
+      if (msg.kind === "reconnecting") geminiState = "connecting";
+      if (msg.kind === "err") geminiState = "error";
+      const wasFull=!!fullVideo.run;fullVideo.signal(msg.kind, msg.text);
+      if (msg.kind === "err") { geminiError = "Gemini: " + msg.text; toast(geminiError);if(!wasFull)void changeMode(false).catch(()=>{}); }
       else if (msg.kind === "info") toast("Gemini: " + msg.text);
       else if (msg.kind === "transcript") onGeminiTranscript(msg.text);
     }
@@ -167,7 +195,7 @@
   }
 
   // Rozhodni engine: má-li video titulky a jazyk je čeština → levné (Azure/vestavěný),
-  // jinak Gemini Live (jediný, kdo umí bez titulků a jakýkoli jazyk).
+  // jinak Gemini Live Translate 3.5 (jediný, kdo umí bez titulků a jakýkoli jazyk).
   function resolveEngine(tracks) {
     const eng = settings.ttsEngine;
     if (eng !== "auto") return eng;
@@ -214,15 +242,15 @@
     if (playing) return;
     const item = queue.shift();
     if (!item) { playing = false; return; }
-    playing = true;
-    const next = () => { playing = false; if (active) drain(); };
+    playing = true;const generation=speechGeneration;
+    const next = () => { if(generation!==speechGeneration)return;playing = false; if (active) drain(); };
     if (item.audio) {
       item.audio.then((r) => {
-        if (!active) { playing = false; return; }
-        if (r && r.audio) playBase64(r.audio, next);
+        if (!active || generation!==speechGeneration) return;
+        if (r && r.audio) playBase64(r.audio, next, generation);
         else {
-          if (r && r.error && !warned) { warned = true; toast("Neuronový hlas: " + r.error + " – používám záložní hlas."); }
-          speakBuiltin(item.text, next);
+          const error = (ENGINE_NAMES[curEngine()] || 'Dabing') + ': ' + (r?.error || 'Služba nevrátila zvuk.');
+          void changeMode(false).then(()=>{geminiError=error;toast(error);}).catch(()=>{});
         }
       });
     } else {
@@ -252,7 +280,7 @@
       ttsComp.connect(ttsGain); ttsGain.connect(ttsCtx.destination);
     } catch (e) { ttsCtx = null; }
   }
-  async function playBase64(b64, onend) {
+  async function playBase64(b64, onend, generation) {
     try {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
@@ -276,7 +304,7 @@
             const rms = Math.sqrt(sum / Math.max(1, cnt));
             if (rms > 0.0005) clipGain = Math.min(3.5, Math.max(0.35, 0.12 / rms));
           } catch (e) {}
-          if (!active) { try { URL.revokeObjectURL(url); } catch (e) {} if (onend) onend(); return; }
+          if (!active || generation!==speechGeneration) { try { URL.revokeObjectURL(url); } catch (e) {} if (onend) onend(); return; }
           ttsGain.gain.value = vol * clipGain;
           const node = ttsCtx.createMediaElementSource(audio);
           node.connect(ttsComp);
@@ -292,6 +320,7 @@
   }
   function stopAudio() { if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio = null; } }
   function clearSpeech() {
+    speechGeneration++;
     queue.length = 0; playing = false;
     stopAudio();
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
@@ -338,69 +367,46 @@
   // === AUTO-STOP === po konci videa zastav dabing (uloží nahrávku, šetří Gemini kredit)
   let endTimer = null;
   function onEnded() {
-    if (!active) return;
+    if (fullVideo.run || !active) return;
     if (endTimer) clearTimeout(endTimer);
     toast("Video skončilo – dabing se za chvíli zastaví a uloží se nahrávka.");
     endTimer = setTimeout(() => {
       endTimer = null;
       const atEnd = !video || video.ended || (video.duration && video.currentTime >= video.duration - 0.7);
-      if (active && atEnd) disable();   // pokud sis přetočil zpět / pustil dál, nezastavuj
+      if (active && atEnd) void changeMode(false).catch(()=>{});   // pokud sis přetočil zpět / pustil dál, nezastavuj
     }, END_TAIL_MS);
   }
 
-  // Přelož název (přes background) pro název ukládaného souboru; při chybě vrať originál.
-  function translateTitle(text, tl) {
-    return new Promise((resolve) => {
-      if (!text || !tl) { resolve(text); return; }
-      try {
-        chrome.runtime.sendMessage({ type: "TRANSLATE_TEXT", text, tl }, (resp) => {
-          if (chrome.runtime.lastError || !resp || resp.error || !resp.text) resolve(text);
-          else resolve(resp.text);
-        });
-      } catch (e) { resolve(text); }
-    });
-  }
   async function enableGemini() {
-    active = true; updateButtons();
-    let __title = getVideoTitle();
-    if (settings.translateName && (settings.recordVideo || settings.recordAudio)) {
-      try { __title = await translateTitle(__title, settings.targetLang); } catch (e) {}
+    attachVideo();geminiError='';geminiState='connecting';active=true;updateButtons();
+    const resp=await chrome.runtime.sendMessage({type:'GEMINI_START',title:getVideoTitle(),apiKey:settings.geminiKey,lang:settings.targetLang});
+    if(!resp || resp.error){
+      const error=resp?.error||'Služba nepotvrdila spuštění.';
+      throw Error(/invoked|activeTab/i.test(error)?'Pro Gemini nejdřív klikněte na ikonu rozšíření v liště Chromu a potom spusťte dabing.':error);
     }
-    chrome.runtime.sendMessage({ type: "GEMINI_START", apiKey: settings.geminiKey, lang: settings.targetLang, recordVideo: settings.recordVideo, recordAudio: settings.recordAudio, recordMp3: settings.recordMp3, title: __title }, (resp) => {
-      if (chrome.runtime.lastError || !resp || resp.error) {
-        active = false; updateButtons();
-        const err = (resp && resp.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || "chyba";
-        if (/invoked|activeTab/i.test(err))
-          toast("Gemini: klikni nejdřív na IKONU rozšíření v liště Chromu (to udělí právo zachytit kartu), pak spusť DAB.");
-        else
-          toast("Gemini Live nelze spustit: " + err);
-      } else {
-        toast("Gemini Live dabing běží (audio→audio).");
-      }
-    });
+    toast('Gemini Live Translate 3.5 se připojuje.');
   }
   async function enable() {
-    // === HYBRIDNÍ AUTO-ENGINE === vyber engine podle titulků a jazyka
+    await loadSettings();
+    geminiError="";
+    // Explicit selections are never replaced by another provider.
     let tracks = [];
     if (settings.ttsEngine === "auto") { try { tracks = await queryTracks(); } catch (e) {} }
     activeEngine = resolveEngine(tracks);
 
     if (activeEngine === "gemini") {
-      if (!settings.geminiKey) {
-        toast(settings.ttsEngine === "auto"
-          ? "Auto: video nemá titulky a chybí Gemini klíč. Zadej klíč, nebo zapni CC (titulky)."
-          : "Zadej Gemini API klíč v nastavení.");
-        activeEngine = null; return;
-      }
-      if (settings.ttsEngine === "auto") toast("Auto: bez titulků → Gemini Live (placené).");
-      enableGemini();
+      if (!settings.geminiKey.trim()) throw Error('Zadejte Gemini API klíč v nastavení.');
+      await enableGemini();
       return;
     }
 
+    if(activeEngine==='azure' && (!settings.azureKey.trim() || !settings.azureRegion.trim()))throw Error('Zadejte Azure klíč a region v nastavení.');
+    if(activeEngine==='elevenlabs' && (!settings.elevenKey.trim() || !settings.elevenVoiceId))throw Error('Zadejte ElevenLabs klíč a vyberte hlas.');
+    if(!['azure','elevenlabs','builtin'].includes(activeEngine))throw Error('Neznámý režim dabingu. Vyberte režim v nastavení.');
     // titulkové enginy (azure / elevenlabs / vestavěný)
     attachVideo();
     resetCaptions(); warned = false; queue.length = 0;
-    if (settings.ttsEngine === "auto") requestEnable();   // zapni CC + překlad do cílového jazyka
+    requestEnable();   // zapni CC + překlad do cílového jazyka
     startCaptionWatch();
     startKeepAlive();
     if (settings.muteOriginal && video) {
@@ -422,10 +428,18 @@
       }
     }, 3000);
   }
-  function disable() {
+  async function disable() {
+    if (fullVideo.run) {
+      const starting=fullStartWork;await fullVideo.cancel();
+      // A start acknowledgement can arrive after cancellation. Drain it before
+      // switching provider so that the old capture cannot appear after the new one.
+      if(starting){await starting.catch(()=>{});await chrome.runtime.sendMessage({type:'GEMINI_STOP'});}
+    }
+    const stopGemini = activeEngine === "gemini";
     active = false;
+    geminiState = "idle";
     activeEngine = null;
-    try { chrome.runtime.sendMessage({ type: "GEMINI_STOP" }); } catch (e) {}
+
     clearSub();
     stopCaptionWatch(); stopKeepAlive();
     clearTimeout(noCapTimer); noCapTimer = null;
@@ -437,8 +451,32 @@
       prevVolume = null;
     }
     updateButtons();
+    if(stopGemini)await chrome.runtime.sendMessage({type:'GEMINI_STOP'});
   }
-  function toggle() { return active ? disable() : enable(); }
+  function changeMode(run) {
+    wantedActive=run;const revision=++modeRevision;
+    changingMode=true;updateButtons();
+    modeWork=modeWork.catch(()=>{}).then(async()=>{
+      if(revision!==modeRevision)return;
+      const wasFull=!!fullVideo.run, resume=wasFull && !attachVideo()?.paused;
+      try{
+        await disable();
+        if(revision!==modeRevision || !wantedActive)return;
+        await enable();
+        if(revision!==modeRevision){await disable();return;}
+        if(wasFull){
+          if(resume)await video.play();
+          toast('Záznam celého videa byl dokončen po přehrané části. Pokračuje '+ENGINE_NAMES[activeEngine]+'.');
+        }
+      }catch(e){
+        if(revision===modeRevision)wantedActive=false;
+        await disable().catch(()=>{});
+        geminiError=e.message||'Dabing nelze spustit.';toast(geminiError);throw e;
+      }finally{if(revision===modeRevision){changingMode=false;updateButtons();}}
+    });
+    return modeWork;
+  }
+  function toggle() { return changeMode(!(wantedActive || active || fullVideo.run)); }
 
   function svgIcon() {
     return `<svg height="100%" viewBox="0 0 36 36" width="100%" fill="currentColor" aria-hidden="true">
@@ -456,7 +494,7 @@
     btn.id = BTN_ID; btn.className = "ytp-button dabing-cz-button";
     btn.setAttribute("aria-label", "Dabing CZ");
     btn.innerHTML = `<span class="dabing-cz-icon">${svgIcon()}</span><span class="dabing-cz-badge">DAB</span>`;
-    btn.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+    btn.addEventListener("click", (e) => { e.stopPropagation(); void toggle().catch(()=>{}); });
     const cc = controls.querySelector(".ytp-subtitles-button");
     if (cc && cc.parentElement) cc.parentElement.insertBefore(btn, cc);
     else { const left = controls.querySelector(".ytp-right-controls-left") || controls; left.insertBefore(btn, left.firstChild); }
@@ -490,7 +528,7 @@
     const b = document.createElement("button");
     b.id = ABTN_ID; b.className = "dabing-cz-actionbtn";
     b.innerHTML = `<span class="dabing-cz-aicon">${svgIcon()}</span><span class="dabing-cz-actionlabel">DAB</span>`;
-    b.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+    b.addEventListener("click", (e) => { e.stopPropagation(); void toggle().catch(()=>{}); });
     row.appendChild(b);
     updateButtons();
   }
@@ -504,7 +542,7 @@
     f = document.createElement("button");
     f.id = FBTN_ID;
     f.innerHTML = `<span class="dabing-cz-aicon">${svgIcon()}</span><span class="dabing-cz-flabel">DAB</span>`;
-    f.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+    f.addEventListener("click", (e) => { e.stopPropagation(); void toggle().catch(()=>{}); });
     document.body.appendChild(f);
     updateButtons();
   }
@@ -515,44 +553,47 @@
   }
 
   function updateButtons() {
-    const n = (settings.targetLang || "").toUpperCase();
-    const tip = active ? `Dabing (${n}) zapnut – kliknutím vypnete` : `Spustit dabing (${n})`;
-    const pbtn = document.getElementById(BTN_ID);
-    if (pbtn) { pbtn.classList.toggle("dabing-cz-active", active); pbtn.title = tip; }
-    const abtn = document.getElementById(ABTN_ID);
-    if (abtn) {
-      abtn.classList.toggle("dabing-cz-active", active);
-      abtn.title = tip;
-      const lab = abtn.querySelector(".dabing-cz-actionlabel");
-      if (lab) lab.textContent = active ? "DAB ●" : "DAB";
-    }
-    const fbtn = document.getElementById(FBTN_ID);
-    if (fbtn) {
-      fbtn.classList.toggle("dabing-cz-active", active);
-      fbtn.title = tip;
-      const fl = fbtn.querySelector(".dabing-cz-flabel");
-      if (fl) fl.textContent = active ? "DAB ●" : "DAB";
+    const name=ENGINE_NAMES[changingMode?settings.ttsEngine:(activeEngine||settings.ttsEngine)]||'Dabing';
+    const label=(changingMode?'Přepínám · ':active?'● ':'')+name;
+    const tip=(changingMode?'Přepínám':active?'Vypnout':'Spustit')+' '+name+' ('+(settings.targetLang||'').toUpperCase()+')';
+    for(const [id,selector]of [[BTN_ID,'.dabing-cz-badge'],[ABTN_ID,'.dabing-cz-actionlabel'],[FBTN_ID,'.dabing-cz-flabel']]){
+      const button=document.getElementById(id);if(!button)continue;
+      button.classList.toggle('dabing-cz-active',active);button.classList.toggle('dabing-cz-loading',changingMode);
+      button.title=tip;button.setAttribute('aria-label',tip);button.setAttribute('aria-pressed',String(active));
+      const buttonLabel=id===BTN_ID||id===ABTN_ID?'DAB':label;
+      const text=button.querySelector(selector);if(text && text.textContent!==buttonLabel)text.textContent=buttonLabel;
     }
   }
 
+  let subHost = null;
+  const subResize = new ResizeObserver(() => { if (gTop || gBottom) renderSub(); });
   function renderSub() {
     const host = document.querySelector(".html5-video-player") || document.body;
+    if (subHost !== host) { subResize.disconnect(); subHost = host; subResize.observe(host); }
     let el = document.getElementById("dabing-cz-subs");
     if (!gTop && !gBottom) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "dabing-cz-subs"; }
     if (el.parentElement !== host) host.appendChild(el);
-    // změř, kolik řádků zabere nejnovější věta (gTop); nic se neořezává (žádné "…")
-    el.innerHTML = "";
-    el.appendChild(document.createTextNode(gTop || ""));
-    const lh = parseFloat(getComputedStyle(el).lineHeight) || 38;
-    const newLines = Math.round(el.offsetHeight / lh);
-    // nejnovější věta patří DOLŮ; předchozí (gBottom) přidej NAD ni,
-    // ale jen když se nová vejde na jeden řádek
-    if (gBottom && newLines <= 1) {
-      el.innerHTML = "";
-      el.appendChild(document.createTextNode(gBottom));   // předchozí – nahoře
+    let fontSize = Math.min(36, Math.max(18, host.clientWidth * 0.027));
+    el.style.fontSize = fontSize + "px";
+    const latest = gTop || gBottom;
+    el.textContent = latest;
+    const fits = (lines) => {
+      const style = getComputedStyle(el);
+      const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      return el.scrollHeight - padding <= parseFloat(style.lineHeight) * lines + 1;
+    };
+    // Předchozí větu ponech jen tehdy, když se obě opravdu vejdou.
+    if (gTop && gBottom && fits(1)) {
+      el.textContent = gBottom;
       el.appendChild(document.createElement("br"));
-      el.appendChild(document.createTextNode(gTop));       // nejnovější – dole
+      el.appendChild(document.createTextNode(gTop));
+      if (!fits(2)) el.textContent = latest;
+    }
+    // Dlouhou větu zachovej celou; zmenši písmo místo dalších řádků.
+    while (!fits(2) && fontSize > 1) {
+      fontSize -= 1;
+      el.style.fontSize = fontSize + "px";
     }
   }
   function pushLine(str) {
@@ -593,6 +634,6 @@
 
   loadSettings().then(() => {
     injectPageScript(); attachVideo(); ensureUI();
-    if (settings.enabled && getVideoId()) setTimeout(() => enable(), 1800);
+    if (!fullVideo.run && settings.enabled && getVideoId()) setTimeout(() => { void changeMode(true).catch(()=>{}); }, 1800);
   });
 })();

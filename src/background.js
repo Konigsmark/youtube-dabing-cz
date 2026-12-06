@@ -1,25 +1,13 @@
+importScripts('video-title.js', 'settings-navigation.js');
 /* Service worker – cloudové TTS (ElevenLabs, Azure) mimo stránku kvůli CORS/CSP. */
 chrome.runtime.onMessage.addListener((msg, _s, send) => {
   if (!msg) return;
   if (msg.type === "ELEVEN_TTS")   { elevenTTS(msg).then(send).catch((e)=>send({error:errstr(e)})); return true; }
   if (msg.type === "ELEVEN_VOICES"){ elevenVoices(msg.apiKey).then(send).catch((e)=>send({error:errstr(e)})); return true; }
   if (msg.type === "AZURE_TTS")    { azureTTS(msg).then(send).catch((e)=>send({error:errstr(e)})); return true; }
-  if (msg.type === "TRANSLATE_TEXT"){ translateText(msg.text, msg.tl).then(send).catch((e)=>send({error:errstr(e)})); return true; }
 });
 const errstr = (e) => String((e && e.message) || e);
 
-// ---- Překlad textu (bezplatný Google endpoint, jen pro název souboru) ----
-async function translateText(text, tl) {
-  if (!text || !tl) return { text: text || "" };
-  try {
-    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + encodeURIComponent(tl) + "&dt=t&q=" + encodeURIComponent(text);
-    const r = await fetch(url);
-    if (!r.ok) return { text };
-    const j = await r.json();
-    const out = ((j && j[0]) || []).map((seg) => (seg && seg[0]) || "").join("");
-    return { text: out || text };
-  } catch (e) { return { text }; }
-}
 
 function bufToB64(buf) {
   const bytes = new Uint8Array(buf); let bin = "";
@@ -78,6 +66,12 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (!msg) return;
   if (msg.target === "offscreen") return;           // patří offscreenu, ignoruj
   if (msg.type === "GEMINI_START") { startGemini(msg, sender).then(send).catch((e) => send({ error: String(e && e.message || e) })); return true; }
+  if (msg.type === 'GEMINI_ARM_RECORDING') {
+    chrome.runtime.sendMessage({target:'offscreen',type:'GEMINI_OFFSCREEN_ARM'}).then(send).catch(e=>send({error:e.message})); return true;
+  }
+  if (msg.type === 'GEMINI_FINISH_FULL') {
+    chrome.runtime.sendMessage({target:'offscreen',type:'GEMINI_OFFSCREEN_FINISH'}).then(send).catch(e=>send({error:e.message})); return true;
+  }
   if (msg.type === "GEMINI_STOP") { stopGemini().then(() => send({ ok: true })); return true; }
   if (msg.type === "GEMINI_STATUS") {            // od offscreenu -> přepošli do karty
     if (geminiTabId) { try { chrome.tabs.sendMessage(geminiTabId, { type: "DABING_GEMINI_STATUS", kind: msg.kind, text: msg.text }); } catch (e) {} }
@@ -97,7 +91,7 @@ async function ensureOffscreen() {
   if (await hasOffscreen()) return;
   await chrome.offscreen.createDocument({
     url: "src/offscreen.html",
-    reasons: ["USER_MEDIA"],
+    reasons: ["USER_MEDIA", "BLOBS"],
     justification: "Překlad zvuku videa v reálném čase přes Gemini Live API."
   });
 }
@@ -113,26 +107,44 @@ async function startGemini(msg, sender) {
   const tabId = sender && sender.tab && sender.tab.id;
   if (!tabId) return { error: "Není ID karty" };
   if (!msg.apiKey) return { error: "Chybí Gemini API klíč" };
+  const metadata = await VideoTitle.translate(msg.title, msg.lang || "cs", msg.apiKey);
+  const recordingSettings = await chrome.storage.sync.get({recordDubbing:false});
   await stopGemini();                                  // pošli stop -> offscreen uloží soubory
   await new Promise((r) => setTimeout(r, 400));
-  try { if (await hasOffscreen()) await chrome.offscreen.closeDocument(); } catch (e) {}  // čistý reset capture
   await new Promise((r) => setTimeout(r, 350));
   await ensureOffscreen();
   let streamId;
   try {
     streamId = await getStreamId(tabId);
   } catch (e) {
-    try { if (await hasOffscreen()) await chrome.offscreen.closeDocument(); } catch (e2) {}
     await new Promise((r) => setTimeout(r, 700));
     await ensureOffscreen();
     streamId = await getStreamId(tabId);
   }
   geminiTabId = tabId;
-  chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, recordVideo: !!msg.recordVideo, recordAudio: !!msg.recordAudio, recordMp3: !!msg.recordMp3, title: msg.title || "" });
+  const started = await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, metadata, fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing });
+  if (started?.error) throw Error(started.error);
   return { ok: true };
 }
 async function stopGemini() {
   // offscreen NEcháme žít, aby se stihla uložit nahrávka; dokument zavřeme až při dalším startu
-  try { chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_STOP" }); } catch (e) {}
+  try { if (await hasOffscreen()) await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_STOP" }); } catch (e) {}
   geminiTabId = null;
 }
+
+chrome.runtime.onMessage.addListener((msg, sender, send) => {
+  if (msg.type === 'SAVE_DUB_FILE' && sender.url === chrome.runtime.getURL('src/offscreen.html')) {
+    if (!msg.url.startsWith('blob:chrome-extension://' + chrome.runtime.id + '/')) { send({error:'Neplatný soubor'}); return; }
+    chrome.downloads.download({url:msg.url, filename:msg.filename, saveAs:true, conflictAction:"uniquify"}).then(async id=>{await chrome.storage.session.set({["download-"+id]:msg.url});send({ok:true,id});}).catch(e=>send({error:e.message})); return true;
+  }
+  if (msg.type === 'RECORD_REQUEST') {
+    if (!['RECORD_STATUS','RECORD_FINISH','RECORD_DOWNLOAD'].includes(msg.action)) return;
+    ensureOffscreen().then(()=>chrome.runtime.sendMessage({target:'offscreen',type:msg.action,format:msg.format})).then(send).catch(e=>send({error:e.message})); return true;
+  }
+});
+
+chrome.downloads.onChanged.addListener(async delta=>{
+  if(!delta.state||!['complete','interrupted'].includes(delta.state.current))return;
+  const key='download-'+delta.id,entry=await chrome.storage.session.get(key);
+  if(entry[key]){try{await chrome.runtime.sendMessage({target:'offscreen',type:'RECORD_RELEASE_URL',url:entry[key]});}catch(e){}await chrome.storage.session.remove(key);}
+});

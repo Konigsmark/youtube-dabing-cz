@@ -1,0 +1,13 @@
+const fs=require('fs');const p='youtube-dabing-cz-0.16.0/src/full-video.js';let s=fs.readFileSync(p,'utf8').replace("if (r.phase === 'finishing') v.pause();", "if (['finishing','reconnecting'].includes(r.phase)) v.pause();").replace("if (r.phase === 'playing') void this.cancel('Přetočení", "if (['playing','reconnecting'].includes(r.phase)) void this.cancel('Přetočení");fs.writeFileSync(p,s);
+const o='youtube-dabing-cz-0.16.0/src/offscreen.js';s=fs.readFileSync(o,'utf8').replace('    ready = false;\n    if ([1007', '    ready = false;\n    if(sessionOptions && /context.?window.?compression|session.?resumption/i.test(e.reason||"")){sessionOptions=false;resumeHandle=null;scheduleReconnect();return;}\n    if ([1007');fs.writeFileSync(o,s);
+const t='test-offscreen.cjs';s=fs.readFileSync(t,'utf8');s=s.replace("  console.log('PASS: startup input gate", `  vm.runInContext('apiKeyG="fake"; capturing=true; ready=false; connectWS(); ws.onopen();',context);
+  await vm.runInContext('ws.onmessage({data:JSON.stringify({sessionResumptionUpdate:{resumable:true,newHandle:"resume-test"}})})',context);
+  vm.runInContext('scheduleReconnect(); clearTimeout(reconnectTimer); reconnectTimer=null; onCaptureChunk({pcm:new ArrayBuffer(4)}); reconnecting=false; connectWS(); ws.onopen();',context);
+  assert.equal(sent.setup.sessionResumption.handle,'resume-test');
+  assert.equal(vm.runInContext('inputBacklog.length',context),1);
+  vm.runInContext('ws.readyState=1',context);
+  await vm.runInContext('ws.onmessage({data:JSON.stringify({setupComplete:{}})})',context);
+  assert.equal(vm.runInContext('inputBacklog.length',context),0);assert.ok(sent.realtimeInput.audio.data);
+  await vm.runInContext('stop()',context);
+  console.log('PASS: resumption handle and buffered reconnect input, startup input gate`);fs.writeFileSync(t,s);
+const u='test-ui.cjs';s=fs.readFileSync(u,'utf8').replaceAll('0.20.0','0.21.0').replace("name:'dabing-test'", "name:'Přeložený název videa [cs]'");fs.writeFileSync(u,s);

@@ -1,0 +1,5 @@
+const fs=require('fs');let p='test-full-video.cjs',s=fs.readFileSync(p,'utf8');
+s=s.replace("id:()=> 'test',ad:", "id:()=> 'test',title:()=> 'The original title',ad:");
+s=s.replace("h=harness(1800);await assert.rejects(h.ctrl.start(),/29 minut/);assert.equal(h.calls.length,0,'reject over-limit video before capture');", "h=harness(7200);const long=h.ctrl.start();await tick();h.ctrl.signal('ready');await long;assert.equal(h.played,1,'two-hour video is accepted');h.ctrl.signal('reconnecting');assert.equal(h.ctrl.run.phase,'reconnecting');h.ctrl.signal('ready');assert.equal(h.ctrl.run.phase,'playing');assert.equal(h.played,2,'resumes after reconnect');await h.ctrl.cancel();");fs.writeFileSync(p,s);
+p='test-offscreen.cjs';s=fs.readFileSync(p,'utf8').replace('  AudioContext: class', '  DubRecording: {configure(){}, async finish(){}},\n  AudioContext: class');
+s=s.replace('  assert.ok(sent.setup.outputAudioTranscription);', '  assert.ok(sent.setup.outputAudioTranscription);\n  assert.ok(sent.setup.contextWindowCompression.slidingWindow);assert.ok(sent.setup.sessionResumption);');fs.writeFileSync(p,s);

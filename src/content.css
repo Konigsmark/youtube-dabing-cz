@@ -1,4 +1,9 @@
 /* Tlačítko Dabing CZ v ovládání přehrávače */
+.ytp-right-controls .dabing-cz-button{width:auto!important;display:inline-flex!important;align-items:center;gap:6px;padding:0 9px!important;vertical-align:top}
+.ytp-right-controls .dabing-cz-button .dabing-cz-icon{width:25px;height:25px;flex-shrink:0}
+/* YouTube's modern controls add 12px padding to SVGs, squeezing this icon to 1px. */
+.ytp-right-controls .dabing-cz-button .dabing-cz-icon svg{display:block;width:25px;height:25px;padding:0!important;flex:none}
+.ytp-right-controls .dabing-cz-button .dabing-cz-badge{position:static;font-size:11px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dabing-cz-button {
   position: relative;
 }
@@ -26,7 +31,7 @@
 }
 
 /* aktivní stav – červené podsvícení jako CC tlačítko */
-.dabing-cz-button.dabing-cz-active .dabing-cz-icon svg path { fill: #ff4d4d; stroke: #ff4d4d; }
+.dabing-cz-button.dabing-cz-active .dabing-cz-icon { color: #ff4d4d; }
 .dabing-cz-button.dabing-cz-active::after {
   content: "";
   position: absolute;
@@ -123,16 +128,17 @@
 
 
 
-/* Vlastní titulek – nová věta nahoře, předchozí dole; dlouhé věty se celé zalomí (nic se neořezává) */
+/* Pozadí podle šířky textu; dlouhé titulky nejvýše na 96 % přehrávače. */
 #dabing-cz-subs {
   position: absolute;
   left: 50%;
   bottom: 78px;
   transform: translateX(-50%);
+  width: max-content;
   max-width: 96%;
   box-sizing: border-box;
   padding: 4px 14px;
-  background: rgba(0,0,0,0.5);
+  background: rgba(0,0,0,0.25);
   color: #ffeb00;
   font-family: "Roboto", Arial, sans-serif;
   font-size: 28px;
@@ -145,4 +151,18 @@
   text-shadow: 0 1px 3px rgba(0,0,0,0.9);
   white-space: normal;
   word-break: normal;
+  overflow-wrap: anywhere;
 }
+
+/* Match the extension's controls to the Gemini panel. Subtitle styling is unchanged. */
+.dabing-cz-button.dabing-cz-active .dabing-cz-icon{color:#95f0ce}
+.dabing-cz-button.dabing-cz-active::after{background:#95f0ce}
+.dabing-cz-actionbtn{border:1px solid #3b5c52;border-radius:12px;background:#172d27;color:#d8f6e8;font-weight:600}
+.dabing-cz-actionbtn:hover{background:#244337}
+.dabing-cz-actionbtn.dabing-cz-active{background:#95f0ce;color:#143a2d}
+#dabing-cz-float{border:1px solid #45695b;border-radius:13px;background:#142b25;color:#d8ffeb;box-shadow:0 5px 22px #0004}
+#dabing-cz-float:hover{background:#244739}
+#dabing-cz-float.dabing-cz-active{background:#95f0ce;color:#143a2d}
+#dabing-cz-toast{background:#132820f5;border:1px solid #456256;border-radius:12px;box-shadow:0 8px 30px #0004;color:#e8fff1;font-family:"Segoe UI",Arial,sans-serif}
+.dabing-cz-actionbtn:focus-visible,#dabing-cz-float:focus-visible{outline:2px solid #95f0ce;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.dabing-cz-button.dabing-cz-loading .dabing-cz-icon{animation:none}#dabing-cz-toast{transition:none}}

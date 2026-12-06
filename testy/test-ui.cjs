@@ -1,0 +1,43 @@
+const {chromium}=require('C:/Users/Konigsmark/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+(async()=>{
+const browser=await chromium.launch({channel:'msedge',headless:true});
+const page=await browser.newPage({viewport:{width:440,height:600},deviceScaleFactor:2});
+const exceptions=[];page.on('pageerror',e=>exceptions.push(e.message));
+await page.addInitScript(()=>{
+  window.mockState={normal:{active:false,engine:'gemini',geminiState:'idle',videoTitle:'Jak se učíme nové věci · přednáška',duration:240},full:{running:false,text:''},record:{recording:false,finishing:false,mp4:false,mp3:false,srt:false}};
+  window.calls=[];window.savedValues={};
+  window.chrome={runtime:{getManifest:()=>({version:'0.22.0'}),sendMessage:async m=>{window.calls.push(m);if(m.type==='RECORD_REQUEST')return m.action==='RECORD_STATUS'?window.mockState.record:{ok:true};if(m.type==='ELEVEN_VOICES')return {voices:[{id:'one',name:'Test voice'}]};return {ok:true};}},storage:{onChanged:{addListener(){},removeListener(){}},sync:{get:async d=>({...d,geminiKey:'mock-test-key'}),set:async s=>{window.savedValues=s}}},tabs:{query:async()=>[{id:1,url:'https://www.youtube.com/watch?v=test'}],sendMessage:async(id,m)=>{window.calls.push(m);if(m.type==='DABING_STATUS')return window.mockState.normal;if(m.type==='DABING_FULL_STATUS')return window.mockState.full;if(m.type==='DABING_TOGGLE'){window.mockState.normal.active=!window.mockState.normal.active;window.mockState.normal.geminiState='ready';return window.mockState.normal;}if(m.type==='DABING_FULL_START'){window.mockState.full={running:true,text:'Dabing celého videa běží.',phase:'playing',currentTime:85,duration:240};window.mockState.normal.active=true;return {ok:true};}if(m.type==='DABING_FULL_CANCEL'){window.mockState.full={running:false,text:'Záznam zastaven.'};window.mockState.normal.active=false;return {ok:true};}return {};}}};
+});
+await page.goto('file:///'+path.resolve('youtube-dabing-cz-0.16.0/src/popup.html').replaceAll('\\','/'));
+await page.waitForFunction(()=>document.getElementById('connectionStatus').textContent==='Připraveno k překladu');
+await page.screenshot({path:'ui-0.22.0-home.png'});
+assert(await page.locator('#downloadMp4').isDisabled());assert(await page.locator('#downloadSrt').isDisabled());
+await page.getByRole('button',{name:'Otevřít nastavení'}).click();
+await page.waitForFunction(()=>calls.some(m=>m.type==='OPEN_SETTINGS'&&m.returnTabId===1));
+await page.locator('#lang').selectOption('sk');await page.waitForFunction(()=>window.savedValues.targetLang==='sk');
+await page.locator('#toggle').click();await page.waitForFunction(()=>document.getElementById('toggleLabel').textContent==='Zastavit');
+assert(await page.locator('#fullVideo').isDisabled());await page.locator('#toggle').click();
+await page.locator('#fullVideo').click();await page.waitForFunction(()=>document.getElementById('fullVideoLabel').textContent==='Zastavit celý dabing');
+assert(await page.locator('#toggle').isDisabled());assert(await page.locator('#fullProgress').isVisible());
+await page.screenshot({path:'ui-0.22.0-running.png'});
+await page.locator('#fullVideo').click();
+await page.evaluate(()=>{mockState.full={running:false,text:'Hotovo. Video, zvuk a titulky jsou připravené.'};mockState.record={mp4:true,mp3:true,srt:true,md:true,name:'Přeložený název videa [cs]',recording:false,finishing:false};});
+await page.waitForFunction(()=>!document.getElementById('downloadMp4').disabled);
+await page.locator('#downloadSrt').scrollIntoViewIfNeeded();await page.screenshot({path:'ui-0.22.0-ready.png'});
+await page.locator('#downloadMp4').click();await page.waitForFunction(()=>calls.some(m=>m.format==='mp4'&&m.action==='RECORD_DOWNLOAD'));
+await page.locator('#downloadMp3').click();await page.waitForFunction(()=>calls.some(m=>m.format==='mp3'&&m.action==='RECORD_DOWNLOAD'));
+await page.locator('#downloadMd').click();await page.waitForFunction(()=>calls.some(m=>m.format==='md'&&m.action==='RECORD_DOWNLOAD'));
+await page.locator('#downloadSrt').click();await page.waitForFunction(()=>calls.some(m=>m.format==='srt'&&m.action==='RECORD_DOWNLOAD'));
+await page.evaluate(()=>{mockState.record={srt:true,mp4:false,mp3:false,subtitlesActive:true};});await page.waitForFunction(()=>document.getElementById('downloadSrt').disabled);
+await page.evaluate(()=>{mockState.record.subtitlesActive=false;});await page.waitForFunction(()=>!document.getElementById('downloadSrt').disabled);assert(await page.locator('#downloadMp4').isDisabled());
+await page.evaluate(()=>{mockState.normal.error='Gemini: Připojení se nepodařilo. Zkontrolujte API klíč.'});
+await page.waitForFunction(()=>document.getElementById('status').classList.contains('error'));
+await page.screenshot({path:'ui-0.22.0-error.png'});
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no horizontal overflow');
+assert.equal(await page.evaluate(()=>{let ids=[...document.querySelectorAll('[id]')].map(x=>x.id);return new Set(ids).size===ids.length}),true,'unique IDs');
+assert.equal(await page.locator('.app-header').evaluate(el=>Math.round(el.getBoundingClientRect().top)),0,'header remains fixed');assert.deepEqual(exceptions,[]);
+console.log('PASS: Chromium renders popup, settings navigation request, language persistence, live/full controls, progress, downloads, errors, no horizontal overflow or JS errors');
+await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});
+

@@ -1,0 +1,11 @@
+const fs=require('fs');const base='youtube-dabing-cz-0.16.0/';const edit=(p,f)=>fs.writeFileSync(base+p,f(fs.readFileSync(base+p,'utf8')));
+edit('src/full-video.js',s=>s.replace("      if (this.run !== r) return;\n      v.addEventListener('ended'", "      if (this.run !== r) return;\n      const recording = await this.io.send({type:'GEMINI_ARM_RECORDING'});\n      if (recording?.error) throw Error(recording.error);\n      if (this.run !== r) return;\n      v.addEventListener('ended'"));
+edit('src/background.js',s=>s.replace("  if (msg.type === 'GEMINI_FINISH_FULL')", "  if (msg.type === 'GEMINI_ARM_RECORDING') {\n    chrome.runtime.sendMessage({target:'offscreen',type:'GEMINI_OFFSCREEN_ARM'}).then(send).catch(e=>send({error:e.message})); return true;\n  }\n  if (msg.type === 'GEMINI_FINISH_FULL')").replace('record: msg.fullVideo || recordingSettings.recordDubbing','fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing'));
+edit('src/offscreen.js',s=>s.replace('let draining = false, lastOutputAt = 0;', 'let draining = false, lastOutputAt = 0, pendingRecording = false;').replace('  if (msg.type === "GEMINI_OFFSCREEN_FINISH")', `  if (msg.type === 'GEMINI_OFFSCREEN_ARM') {
+    try {
+      if (!ready || !outCtx || !captureStream || !pendingRecording) throw Error('Překladač není připraven k nahrávání.');
+      DubRecording.begin(outCtx, outGain, captureStream); pendingRecording = false; send({ok:true});
+    } catch(e) { send({error:e.message}); } return;
+  }
+  if (msg.type === "GEMINI_OFFSCREEN_FINISH")`).replace('async function start({ streamId, apiKey, lang, record })', 'async function start({ streamId, apiKey, lang, record, fullVideo })').replace('  if (record) DubRecording.begin(outCtx, outGain, captureStream);','  pendingRecording = !!(record && fullVideo);\n  if (record && !fullVideo) DubRecording.begin(outCtx, outGain, captureStream);').replace('async function stop() {\n  ready = false;', 'async function stop() {\n  pendingRecording = false;\n  ready = false;'));
+edit('src/content.js',s=>s.replace("fullVideo.start().then(()=>send({ok:true,active})).catch(e=>send({error:e.message}));", "fullVideo.start().then(()=>send({ok:true,active})).catch(e=>{ fullVideo.text=e.message; send({error:e.message}); });"));

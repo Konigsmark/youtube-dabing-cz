@@ -1,0 +1,10 @@
+const fs=require('fs');
+const p='test-offscreen.cjs';let s=fs.readFileSync(p,'utf8');
+s=s.replace('  setTimeout, clearTimeout, Blob,','  setTimeout, clearTimeout, Blob, btoa: value => Buffer.from(value, "binary").toString("base64"),');
+s=s.replace("  console.log('PASS: startup cleanup",`  vm.runInContext('draining=false; pendingRecording=true; ready=true; WebSocket.OPEN=1; ws={readyState:1,send:()=>globalThis.inputSent=true}; onCaptureChunk({pcm:new ArrayBuffer(4)});', context);
+  assert.equal(context.inputSent, undefined, 'paused full-video startup must not send audio before recording arm');
+  vm.runInContext('pendingRecording=false; onCaptureChunk({pcm:new ArrayBuffer(4)});', context);
+  assert.equal(context.inputSent, true, 'normal input resumes after recording arm');
+  await vm.runInContext('stop()', context);
+  console.log('PASS: startup input gate, startup cleanup`);
+fs.writeFileSync(p,s);

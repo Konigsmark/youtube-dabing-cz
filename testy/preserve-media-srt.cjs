@@ -1,0 +1,13 @@
+const fs=require('fs');const p='youtube-dabing-cz-0.16.0/src/recording.js';let s=fs.readFileSync(p,'utf8');
+s=s.replace('async function files(write) {',"async function files(write, key='last') {").replace("store.put(write, 'last') : store.get('last')","store.put(write, key) : store.get(key)");
+s=s.replace("finishing=files({name:subtitles.name,srt:subtitles.blob,mp4:null,mp3:null})", "finishing=files({name:subtitles.name,srt:subtitles.blob,createdAt:Date.now()},'lastText')");
+s=s.replace('await files({ name: r.name, srt:', 'await files({ name: r.name, createdAt:Date.now(), srt:');
+s=s.replace('    const saved = await files();\n    return {', "    const saved = await files(), text = await files(undefined,'lastText');\n    const latest = text && (text.createdAt || 0) > (saved?.createdAt || 0) ? text : saved;\n    return {srtSeparate:!!(latest===text && saved),");
+s=s.replace('srt: !!saved?.srt?.size','srt: !!latest?.srt?.size');
+s=s.replace("    const saved = await files(), blob = saved?.[format];", "    let saved = await files();\n    if(format==='srt'){const text=await files(undefined,'lastText');if(text && (text.createdAt || 0) > (saved?.createdAt || 0))saved=text;}\n    const blob = saved?.[format];");
+fs.writeFileSync(p,s);
+const ui='youtube-dabing-cz-0.16.0/src/popup.js';s=fs.readFileSync(ui,'utf8').replace("'Vyberte formát a uložte si nahrávku do počítače.'", "s.srtSeparate?'SRT je z posledního dabingu; MP4 a MP3 z poslední nahrávky.':'Vyberte formát a uložte si soubor do počítače.'");fs.writeFileSync(ui,s);
+const test='test-recording.cjs';s=fs.readFileSync(test,'utf8').replace('let stored, listeners=[];', 'let stored, listeners=[];const records=new Map();');
+s=s.replace('put(v){stored=v;', 'put(v,key){stored=v;records.set(key,v);').replace('get(){setImmediate(()=>tx.oncomplete());return {result:stored}}','get(key){setImmediate(()=>tx.oncomplete());return {result:records.get(key)}}');
+s=s.replace("assert.equal(stored.mp4,null);", "assert.equal(stored.mp4,undefined);assert(records.get('last').mp4,'standalone SRT preserves previously recorded media');");
+fs.writeFileSync(test,s);

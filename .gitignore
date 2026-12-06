@@ -24,3 +24,25 @@ MONETIZACE-plan.md
 
 # generovaná Store verze
 build/
+
+# --- sjednocení 6. 12. 2026: repozitář je VEŘEJNÝ, tohle zůstává jen na disku ---
+# Android (podpisový klíč, heslo testovacího úložiště ve skriptech, APK, výpisy z telefonu)
+android/
+*.jks
+*.keystore
+*.apk
+*.idsig
+# interní deník a přepisy konverzací
+STAV.md
+dokumentace/predani-chatgpt/
+# vydané balíčky a zálohy
+vydani/
+# velké testovací soubory
+testy/*.mp3
+testy/*.mp4
+testy/*.png
+testy/*.tgz
+testy/*.srt
+testy/test-prepis.md
+# dočasné soubory Wordu
+~$*

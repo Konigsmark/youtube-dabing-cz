@@ -1,0 +1,14 @@
+const fs=require('fs');
+let p='test-recording.cjs',s=fs.readFileSync(p,'utf8');
+s=s.replace('const ctx={sampleRate:48000,','const ctx={currentTime:0,sampleRate:48000,');
+s=s.replace("vm.runInContext(fs.readFileSync('youtube-dabing-cz-0.16.0/src/recording.js'", "vm.runInContext(fs.readFileSync('youtube-dabing-cz-0.16.0/src/srt.js','utf8'),c);vm.runInContext(fs.readFileSync('youtube-dabing-cz-0.16.0/src/recording.js'");
+s=s.replace(" await vm.runInContext('DubRecording.finish()',c);", " vm.runInContext(\"DubRecording.caption({text:'Příliš žluťoučký kůň.',now:2,audioStart:2,audioEnd:3});ctx.currentTime=4;\",c);\n await vm.runInContext('DubRecording.finish()',c);",1);
+s=s.replace(" assert.equal(stored.mp4.type", " assert.equal(s.srt,true);assert.match(await stored.srt.text(),/00:00:02,000 --> 00:00:03,000/);assert.match(await stored.srt.text(),/Příliš žluťoučký kůň/);\n assert.equal((await ask({type:'RECORD_DOWNLOAD',format:'srt'})).ok,true);\n assert.equal(stored.mp4.type");
+s=s.replace(" console.log('PASS: lifecycle",` vm.runInContext("ctx.currentTime=10;DubRecording.startSubtitles(ctx,'only-subtitles');DubRecording.caption({text:'Jen titulky.',now:11,audioStart:11,audioEnd:12});ctx.currentTime=13;",c);
+ assert.equal((await ask({type:'RECORD_STATUS'})).subtitlesActive,true);
+ assert.match((await ask({type:'RECORD_DOWNLOAD',format:'srt'})).error,/dokonči/);
+ await vm.runInContext('DubRecording.finish()',c);
+ assert.equal(stored.name,'only-subtitles');assert.equal(stored.mp4,null);assert.match(await stored.srt.text(),/00:00:01,000 --> 00:00:02,000/);
+ vm.runInContext('DubRecording.startSubtitles(ctx)',c);await vm.runInContext('DubRecording.finish()',c);assert.equal(stored.name,'only-subtitles','empty session preserves completed result');
+ console.log('PASS: SRT persists beside media and in subtitles-only mode, empty session preserves result, lifecycle`);
+fs.writeFileSync(p,s);

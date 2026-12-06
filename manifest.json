@@ -1,20 +1,20 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Dabing CZ",
-  "version": "0.16.0",
+  "name": "Youtube Dabing by (c) FK",
+  "version": "0.22.7",
   "description": "Dabuje YouTube videa do češtiny a dalších jazyků v reálném čase. Auto: titulky (Azure) nebo audio→audio (Gemini Live).",
   "permissions": [
     "activeTab",
-    "downloads",
     "offscreen",
     "storage",
-    "tabCapture"
+    "tabCapture",
+    "downloads",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://*.tts.speech.microsoft.com/*",
     "https://api.elevenlabs.io/*",
     "https://generativelanguage.googleapis.com/*",
-    "https://translate.googleapis.com/*",
     "https://www.youtube.com/*"
   ],
   "content_scripts": [
@@ -23,6 +23,7 @@
         "https://www.youtube.com/*"
       ],
       "js": [
+        "src/full-video.js",
         "src/content.js"
       ],
       "css": [
@@ -32,13 +33,9 @@
       "all_frames": false
     }
   ],
-  "options_ui": {
-    "page": "src/options.html",
-    "open_in_tab": true
-  },
   "action": {
     "default_popup": "src/popup.html",
-    "default_title": "YouTube Dabing CZ"
+    "default_title": "Youtube Dabing by (c) FK"
   },
   "icons": {
     "16": "icons/icon16.png",
@@ -57,5 +54,10 @@
   ],
   "background": {
     "service_worker": "src/background.js"
+  },
+  "minimum_chrome_version": "126",
+  "options_ui": {
+    "page": "src/settings.html",
+    "open_in_tab": true
   }
 }

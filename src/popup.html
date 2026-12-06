@@ -1,25 +1,29 @@
 <!DOCTYPE html>
-<html lang="cs">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="ui.css">
-  <title>YouTube Dabing CZ</title>
-</head>
-<body class="popup">
-  <!-- ZÁKLADNÍ POHLED -->
-  <div id="viewBasic">
-    <header class="head">
-      <div class="logo">🎙️</div>
-      <div>
-        <h1>YouTube Dabing CZ</h1>
-        <p class="sub">Český dabing YouTube videí.</p>
-      </div>
-    </header>
-    <div class="row"><button id="toggle" class="btn-primary">Spustit dabing</button></div>
-    <div class="row">
-      <label for="lang">Výstupní jazyk</label>
-      <select id="lang">
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="ui.css"><title>Youtube Dabing by (c) FK</title></head>
+<body class="popup"><svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7Z"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3Z"/></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="3"/><ellipse cx="17" cy="16" rx="3" ry="3"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 10h4m4 0h4M6 14h7m3 0h2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+</defs></svg>
+<header class="app-header"><div class="brand"><div class="brand-mark"><svg class="icon " aria-hidden="true"><use href="#i-wave"/></svg></div><div><span class="brand-name">Youtube Dabing by (c) FK</span><span class="brand-caption">GEMINI LIVE TRANSLATE 3.5</span></div></div><button id="more" class="icon-button" aria-label="Otevřít nastavení" title="Nastavení"><svg class="icon " aria-hidden="true"><use href="#i-settings"/></svg></button></header>
+<main id="viewBasic">
+<div class="source-strip"><span class="youtube-mark" aria-hidden="true">▶</span><div><span class="source-label">AKTUÁLNÍ VIDEO</span><p id="sourceTitle">Otevřete video na YouTube</p></div><span class="source-duration" id="sourceDuration"></span></div>
+<section class="hero" aria-labelledby="heroTitle"><div class="hero-top"><span class="eyebrow">VIDEO BEZ JAZYKOVÝCH BARIÉR</span><span class="live-badge"><i></i> LIVE</span></div>
+<h1 id="heroTitle">Vaše video.<span> Váš jazyk.</span></h1><p class="hero-copy">Překlad, který si poslechnete. I vezmete s sebou.</p>
+<div class="waveform" aria-hidden="true"><i style="--h:12px;--n:0"></i><i style="--h:23px;--n:1"></i><i style="--h:16px;--n:2"></i><i style="--h:37px;--n:3"></i><i style="--h:28px;--n:4"></i><i style="--h:51px;--n:5"></i><i style="--h:33px;--n:6"></i><i style="--h:62px;--n:7"></i><i style="--h:46px;--n:8"></i><i style="--h:72px;--n:9"></i><i style="--h:55px;--n:10"></i><i style="--h:82px;--n:11"></i><i style="--h:44px;--n:12"></i><i style="--h:66px;--n:13"></i><i style="--h:39px;--n:14"></i><i style="--h:53px;--n:15"></i><i style="--h:27px;--n:16"></i><i style="--h:43px;--n:17"></i><i style="--h:20px;--n:18"></i><i style="--h:31px;--n:19"></i><i style="--h:13px;--n:20"></i><i style="--h:22px;--n:21"></i><i style="--h:11px;--n:22"></i><i style="--h:17px;--n:23"></i></div>
+<button id="fullVideo" class="full-button"><svg class="icon " aria-hidden="true"><use href="#i-play"/></svg><span id="fullVideoLabel">Dabing celého videa</span><svg class="icon trailing" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+<div class="hero-meta"><span>Od začátku až do konce</span><span>MP4 · MP3 · SRT · MD</span></div>
+<div id="fullProgress" class="full-progress" hidden><progress id="progressBar" max="100" value="0" aria-label="Průběh dabingu celého videa"></progress><span id="progressText"></span></div>
+<p id="fullStatus" class="status" role="status" hidden></p></section>
+<div class="language-row"><label for="lang"><svg class="icon " aria-hidden="true"><use href="#i-globe"/></svg> Překládat do</label><select id="lang" aria-label="Jazyk překladu">
         <option value="cs">Čeština</option>
         <option value="sk">Slovenština</option>
         <option value="en">Angličtina</option>
@@ -56,81 +60,15 @@
         <option value="id">Indonéština</option>
         <option value="vi">Vietnamština</option>
         <option value="th">Thajština</option>
-      </select>
-      <small class="hint">Plný seznam jazyků funguje s enginem Google (Gemini Live). Azure/vestavěný hlas závisí na dostupnosti hlasu pro daný jazyk.</small>
-    </div>
-    <div class="row"><label for="rate">Rychlost: <span id="rateVal"></span></label><input type="range" id="rate" min="0.5" max="2" step="0.1"></div>
-    <p id="status" class="status"></p>
-    <div class="row"><button id="more" class="btn-secondary">Další nastavení →</button></div>
-  </div>
-
-  <!-- ROZŠÍŘENÝ POHLED -->
-  <div id="viewAdv" style="display:none">
-    <div class="row"><button id="back" class="btn-secondary">← Zpět</button></div>
-
-    <div class="row">
-      <label for="engine">Hlasový engine</label>
-      <select id="engine">
-        <option value="auto">Automaticky (levné: titulky → Azure, jinak Gemini)</option>
-        <option value="gemini">Google (Gemini Live) – dabing audio→audio</option>
-        <option value="azure">Microsoft Natural přes Azure</option>
-        <option value="elevenlabs">ElevenLabs (placené)</option>
-        <option value="builtin">Vestavěný hlas (Jakub)</option>
-      </select>
-    </div>
-
-    <div id="builtinBox" class="row">
-      <label for="voice">Vestavěný hlas</label>
-      <select id="voice"><option value="">Automaticky</option></select>
-    </div>
-
-    <div id="azureBox" style="display:none">
-      <div class="row"><label for="azureKey">Azure klíč</label><input type="password" id="azureKey" autocomplete="off"></div>
-      <div class="row"><label for="azureRegion">Region</label><input type="text" id="azureRegion" placeholder="westeurope" autocomplete="off"></div>
-      <div class="row"><label for="azureVoice">Hlas</label>
-        <select id="azureVoice">
-          <option value="cs-CZ-VlastaNeural">Vlasta (CZ)</option>
-          <option value="cs-CZ-AntoninNeural">Antonín (CZ)</option>
-        </select>
-      </div>
-    </div>
-
-    <div id="elevenBox" style="display:none">
-      <div class="row"><label for="elevenKey">ElevenLabs klíč</label><input type="password" id="elevenKey" autocomplete="off"></div>
-      <div class="row"><label for="elevenVoice">Hlas</label>
-        <div style="display:flex;gap:6px">
-          <select id="elevenVoice" style="flex:1"><option value="">—</option></select>
-          <button id="loadVoices" class="btn-small">Načíst</button>
-        </div>
-        <small id="voiceMsg"></small>
-      </div>
-      <div class="row"><label for="elevenModel">Model</label>
-        <select id="elevenModel">
-          <option value="eleven_multilingual_v2">multilingual_v2</option>
-          <option value="eleven_turbo_v2_5">turbo_v2_5</option>
-          <option value="eleven_flash_v2_5">flash_v2_5</option>
-        </select>
-      </div>
-    </div>
-
-    <div id="geminiBox" style="display:none">
-      <div class="row"><label for="geminiKey">Gemini API klíč</label><input type="password" id="geminiKey" placeholder="aistudio.google.com/apikey" autocomplete="off"></div>
-      <div class="row check"><label><input type="checkbox" id="gsubs"> Titulek s přepisem hlasu</label></div>
-      <div class="row check"><label><input type="checkbox" id="grecA"> Nahrávat AUDIO (dabing)</label></div>
-      <div class="row check"><label><input type="checkbox" id="grecMp3"> Ukládat audio jako MP3 (jinak WAV)</label></div>
-      <div class="row check"><label><input type="checkbox" id="grecV"> Nahrávat VIDEO (.webm)</label></div>
-      <small class="hint">Nahrávání videa je volitelné, pro tvoje použití. Pro veřejnou verzi do Chrome Web Store ho nech vypnuté.</small>
-      <div class="row check"><label><input type="checkbox" id="grecName"> Přeložit název souboru do cílového jazyka</label></div>
-    </div>
-
-    <div class="row"><label for="pitch">Výška (vestavěný): <span id="pitchVal"></span></label><input type="range" id="pitch" min="0.5" max="2" step="0.1"></div>
-    <div class="row"><label for="volume">Hlasitost: <span id="volVal"></span></label><input type="range" id="volume" min="0" max="1" step="0.05"></div>
-    <div class="row check"><label><input type="checkbox" id="mute"> Zeslabit originál</label></div>
-    <div class="row"><label for="duck">Hlasitost originálu: <span id="duckVal"></span></label><input type="range" id="duck" min="0" max="1" step="0.05"></div>
-    <div class="row check"><label><input type="checkbox" id="enabled"> Spustit dabing automaticky</label></div>
-    <p id="saved" class="saved">Uloženo ✓</p>
-  </div>
-
-  <script src="popup.js"></script>
-</body>
-</html>
+      </select></div>
+<section class="live-section" aria-labelledby="liveTitle"><div class="live-heading"><div class="section-icon"><svg class="icon " aria-hidden="true"><use href="#i-wave"/></svg></div><div><h2 id="liveTitle">Dabing při sledování</h2><p>Pokračujte tam, kde právě jste.</p></div><button id="toggle" class="compact-button"><span id="toggleLabel">Spustit</span><svg class="icon " aria-hidden="true"><use href="#i-play"/></svg></button></div>
+<label class="switch-row" for="recordDubbing"><span>Ukládat i video a zvuk</span><input id="recordDubbing" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+<p id="status" class="status" role="status" hidden></p></section>
+<section class="downloads" aria-labelledby="downloadsTitle"><div class="section-heading"><h2 id="downloadsTitle">Ke stažení</h2><span id="recordBadge" class="pill">Zatím prázdná</span></div>
+<div class="download-grid"><button id="downloadMp4" class="download-card" disabled><svg class="icon " aria-hidden="true"><use href="#i-video"/></svg><span><strong>MP4</strong><small>Video s dabingem</small></span><svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg></button><button id="downloadMp3" class="download-card" disabled><svg class="icon " aria-hidden="true"><use href="#i-audio"/></svg><span><strong>MP3</strong><small>Přeložený zvuk</small></span><svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg></button><button id="downloadSrt" class="download-card srt-card" disabled><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg><span><strong>SRT</strong><small>Přeložené titulky</small></span><svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg></button><button id="downloadMd" class="download-card md-card" disabled><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg><span><strong>MD</strong><small>Textový přepis</small></span><svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"/></svg></button></div>
+<p id="exportName" class="record-caption export-name" hidden></p><p id="recordStatus" class="record-caption" role="status">Soubory budou připravené po dokončení dabingu.</p><button id="recordFinish" class="text-button" hidden disabled>Dokončit nahrávku nyní <svg class="icon " aria-hidden="true"><use href="#i-arrow"/></svg></button>
+</section>
+<details class="help"><summary>Nahrávání a přepis videa</summary><p>MD obsahuje přeložený text v odstavcích, s názvem videa a jazykem. Vzniká ze stejného překladu jako titulky, bez dalšího API požadavku. Celý přepis získáte po dokončení dabingu celého videa. Při zastavení nebo chybě obsahuje pouze zpracovanou část.</p><p>SRT se ukládá automaticky z překladu Gemini i při vypnutém zobrazení titulků a bez nahrávání videa. Stáhnete ho po zastavení dabingu. Čas začíná spuštěním relace nebo nahrávky; jde o přibližné časování podle přehrávaného překladu, nikoli podle původních titulků YouTube.</p><p>Celý dabing přetočí video na začátek, počká na Gemini a spustí přehrávání rychlostí 1×. Kartu nechte otevřenou. Překlad má přirozené zpoždění.</p><p>Nahrává se obraz celé karty. Pro samotné video použijte celou obrazovku. Délka nemá pevný časový limit; nahrávka se průběžně ukládá na disk. Potřebujete dostatek volného místa a dostupný limit Gemini. Při obnově spojení se celé video krátce pozastaví. Reklama nebo přetočení automatický záznam přeruší.</p><p>Poslední nahrávka zůstane v prohlížeči do nahrazení další. Soubory uložte tlačítky MP4, MP3, SRT a MD. Všechny formáty používají název videa přeložený do zvoleného jazyka. Překlad názvu využívá Gemini 3.5 Flash se stejným API klíčem.</p></details>
+</main>
+<footer class="app-footer"><span id="connectionStatus"><i class="status-dot"></i> Kontroluji připojení</span><span id="versionLabel">v0.22.7</span></footer>
+<script src="preferences.js"></script><script src="popup.js"></script></body></html>
