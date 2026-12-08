@@ -74,7 +74,7 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   }
   if (msg.type === "GEMINI_STOP") { stopGemini().then(() => send({ ok: true })); return true; }
   if (msg.type === "GEMINI_STATUS") {            // od offscreenu -> přepošli do karty
-    if (geminiTabId) { try { chrome.tabs.sendMessage(geminiTabId, { type: "DABING_GEMINI_STATUS", kind: msg.kind, text: msg.text }); } catch (e) {} }
+    if (geminiTabId) { try { chrome.tabs.sendMessage(geminiTabId, { type: "DABING_GEMINI_STATUS", kind: msg.kind, text: msg.text, model: msg.model }); } catch (e) {} }
     return;
   }
 });
@@ -108,7 +108,7 @@ async function startGemini(msg, sender) {
   if (!tabId) return { error: "Není ID karty" };
   if (!msg.apiKey) return { error: "Chybí Gemini API klíč" };
   const metadata = await VideoTitle.translate(msg.title, msg.lang || "cs", msg.apiKey);
-  const recordingSettings = await chrome.storage.sync.get({recordDubbing:false});
+  const recordingSettings = await chrome.storage.sync.get({recordDubbing:false,geminiModel:'g4',geminiVoice:'auto'});
   await stopGemini();                                  // pošli stop -> offscreen uloží soubory
   await new Promise((r) => setTimeout(r, 400));
   await new Promise((r) => setTimeout(r, 350));
@@ -122,7 +122,7 @@ async function startGemini(msg, sender) {
     streamId = await getStreamId(tabId);
   }
   geminiTabId = tabId;
-  const started = await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, metadata, fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing });
+  const started = await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, model: recordingSettings.geminiModel, voice: recordingSettings.geminiVoice, metadata, fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing });
   if (started?.error) throw Error(started.error);
   return { ok: true };
 }

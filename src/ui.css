@@ -72,3 +72,73 @@ html{width:440px;height:600px}.popup{max-height:100vh}.app-header,.app-footer{po
 #downloadMd:not(:disabled){background:linear-gradient(150deg,#39321d,#292419);border-color:#655b34}
 #downloadMd>.icon:first-child{color:#ebd58d}
 @media(max-width:400px){.brand-name{font-size:14px}.brand-caption{font-size:6px}.download-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 0.23 — Aurora: stejný vzhled jako aplikace DAB pro Android (noc, fialová, azurová, růžová, sklo). */
+:root{--bg:#070912;--panel:#ffffff12;--line:#ffffff24;--fg:#fff;--muted:#ffffffb3;--accent:#7fe6ff;--accent-strong:#b5f1ff;--red:#ffc56b;--violet:#7c5cff;--cyan:#00d4ff;--pink:#ff4fd8;--green:#3dffa8;--amber:#ffc56b;--glass:#ffffff14;--aurora:linear-gradient(100deg,#7c5cff,#00d4ff)}
+body{background:radial-gradient(circle at 88% 4%,#7c5cff8c,transparent 46%),radial-gradient(circle at 0% 62%,#00d4ff40,transparent 42%),radial-gradient(circle at 100% 100%,#ff4fd83d,transparent 40%),#070912}
+.app-header{background:transparent;border-bottom-color:#ffffff14}.app-footer{background:transparent;border-top-color:#ffffff14;color:#ffffff99}
+.brand-mark{background:var(--aurora);color:#fff;box-shadow:0 4px 18px #7c5cff66}
+.brand-name{width:fit-content;background:linear-gradient(90deg,#fff 35%,#c9b8ff 70%,#7fe6ff);-webkit-background-clip:text;background-clip:text;color:transparent}.brand-caption{color:#ffffff99}
+.icon-button{border-color:var(--line);background:var(--glass);color:#fff;border-radius:50%}.icon-button:hover{background:#ffffff2b;border-color:#ffffff59;color:#fff}
+main{scrollbar-color:#ffffff40 transparent}
+.source-label{color:#ffffff80}.source-strip p{color:#ffffffd9}.source-duration{color:#ffffff99}.youtube-mark{background:#ff4f6d33;color:#ff9aac}
+.hero{border-color:#ffffff2e;background:linear-gradient(140deg,#ffffff1f,#ffffff0a);box-shadow:inset 0 1px #ffffff24,0 14px 40px #0000004d}
+.hero h1 span{background:linear-gradient(90deg,#b9a6ff,#5fe0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eyebrow,.hero-top .eyebrow,.settings-heading .eyebrow{color:#ffffff99}
+.live-badge,.hero-top .live-badge{color:var(--green);border-color:#3dffa84d;background:#3dffa814}.live-badge i{background:var(--green)}
+.waveform{opacity:.3}.waveform i{background:linear-gradient(#7fe6ff,#7c5cff)}
+.full-button{background:var(--aurora);border-color:#ffffff40;color:#fff;border-radius:21px;box-shadow:0 6px 24px #7c5cff59}
+.full-button:hover{background:linear-gradient(100deg,#9079ff,#3fdfff);box-shadow:0 6px 28px #00d4ff59}
+.full-button:disabled{background:#ffffff1f;color:#ffffff73;border-color:#ffffff1f;box-shadow:none}
+.full-button.on{background:linear-gradient(100deg,#ff4fd8,#ff8a5c);border-color:#ffffff40;color:#fff}
+.hero-meta{color:#ffffff99}
+.language-row label{color:#ffffffb3}.language-row .icon{color:#7fe6ff}.language-row select{background:var(--glass);border-color:var(--line);border-radius:14px}
+select,input[type="text"],input[type="password"]{background:#ffffff0f;border-color:var(--line);color:#fff}select:hover,input:hover{border-color:#ffffff59}input::placeholder{color:#ffffff73}select option{background:#14162b;color:#fff}
+.voice-block{margin:0 0 12px}
+.segments{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:22px;background:var(--glass)}
+.segments button{height:31px;border:0;border-radius:17px;background:transparent;color:#ffffffb3;font-size:12px;font-weight:700}
+.segments button:hover:not(:disabled):not(.on){background:#ffffff1a;color:#fff}
+.segments button.on{background:var(--aurora);color:#fff;box-shadow:0 3px 14px #7c5cff59}
+.segments button:disabled:not(.on){color:#ffffff59}
+.voice-hint{font-size:9px;color:#ffffff99;text-align:center;margin-top:6px}
+.live-section{background:var(--glass);border-color:var(--line);border-radius:16px}
+.section-icon{color:#7fe6ff;border-color:#00d4ff40;background:#00d4ff1a}.live-heading p{color:#ffffff99}
+.switch-row,.live-section .switch-row{color:#ffffffcc}
+.compact-button{border-color:#ffffff40;background:#ffffff1f;color:#fff;border-radius:16px}.compact-button:hover{background:#ffffff33;border-color:#ffffff66}
+.compact-button.on{color:#fff;border-color:#ffffff40;background:linear-gradient(100deg,#ff4fd8,#ff8a5c)}
+.switch-track{background:#ffffff1f;border-color:#ffffff40}.switch-track:before{background:#fff}
+.switch-row input:checked+.switch-track{background:var(--aurora);border-color:transparent}.switch-row input:checked+.switch-track:before{background:#fff}
+.pill{color:#ffffffb3;background:#ffffff14;border-color:var(--line);border-radius:9px}
+.pill.ready,.accent-pill{color:var(--green);background:#3dffa814;border-color:#3dffa84d}
+.pill.recording{color:#ffb7ee;border-color:#ff4fd866;background:#ff4fd81f}
+.download-card,.download-card:disabled{background:var(--glass);border-color:var(--line);border-radius:14px}
+#downloadMp4:not(:disabled),#downloadMp3:not(:disabled),#downloadSrt:not(:disabled),#downloadMd:not(:disabled){background:linear-gradient(155deg,#ffffff29,#ffffff0f);border-color:#ffffff4d}
+.download-card>.icon:first-child{color:#7fe6ff}#downloadMp3>.icon:first-child{color:#b9a6ff}#downloadSrt>.icon:first-child{color:#ff9be6}#downloadMd>.icon:first-child{color:var(--amber)}
+.download-card:disabled>.icon:first-child{color:#ffffff66}.download-card:disabled strong{color:#ffffffa6}.download-card small,.download-card:disabled small{color:#ffffff80}
+.download-card .download-arrow{color:#ffffff99}.download-card:hover:not(:disabled){border-color:#7fe6ff;background:#ffffff2e}
+.record-caption{color:#ffffff99}.export-name{color:#ffffffd9}.text-button{color:#7fe6ff}
+.status{color:#ffffffd9;background:#ffffff0f;border-color:#ffffff1f}.status.error{color:#ffd58f;background:#ffc56b1a;border-color:#ffc56b59}
+progress::-webkit-progress-bar{background:#ffffff26}progress::-webkit-progress-value{background:var(--aurora)}.full-progress progress{accent-color:var(--cyan)}.full-progress span{color:#ffffffcc}
+.help,.help p{color:#ffffff99}.help summary{color:#ffffffb3}
+.status-dot{background:#ffffff66}.popup[data-session="running"] .status-dot{background:var(--green);box-shadow:0 0 8px #3dffa899}.popup[data-session="error"] .status-dot{background:var(--amber)}
+.settings-card{background:var(--glass);border-color:var(--line)}.setting-description,.field small,.setting-note{color:#ffffffa6}.field label{color:#ffffffd9}
+select:disabled{opacity:.5;cursor:not-allowed}
+/* 0.23 — volba hlasu přibyla; okno se zhušťuje, aby se soubory ke stažení vešly bez posouvání. */
+body.popup:not(.settings-page) .app-header{height:58px;padding-top:10px;padding-bottom:10px}
+body.popup:not(.settings-page) main{padding-top:10px;padding-bottom:8px}
+body.popup:not(.settings-page) .source-strip{margin-bottom:8px;min-height:30px}
+body.popup:not(.settings-page) .hero{padding-top:11px;padding-bottom:9px}
+body.popup:not(.settings-page) .hero h1{font-size:24px;margin-top:9px;margin-bottom:12px}
+body.popup:not(.settings-page) .full-button{height:39px}
+body.popup:not(.settings-page) .hero-meta{margin-top:7px}
+body.popup:not(.settings-page) .language-row{margin:8px 0 8px}
+body.popup:not(.settings-page) .language-row select{padding-top:5px;padding-bottom:5px}
+body.popup:not(.settings-page) .voice-block{margin-bottom:9px}
+body.popup:not(.settings-page) .segments button{height:28px}
+body.popup:not(.settings-page) .voice-hint{margin-top:4px}
+body.popup:not(.settings-page) .live-section{padding:8px 12px}
+body.popup:not(.settings-page) .live-section .switch-row{padding-top:7px}
+body.popup:not(.settings-page) .downloads{padding-top:9px}
+body.popup:not(.settings-page) .section-heading{margin-bottom:7px}
+body.popup:not(.settings-page) .download-card{min-height:62px;padding:7px 8px;gap:4px}
+body.popup:not(.settings-page) .record-caption{margin-top:6px}
+body.popup:not(.settings-page) .app-footer{height:28px}

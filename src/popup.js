@@ -1,9 +1,25 @@
 /* Popup UI. All settings and capture actions stay in the extension APIs. */
 const $=id=>document.getElementById(id);
-const names={gemini:'Gemini Live Translate 3.5',azure:'Azure',elevenlabs:'ElevenLabs',builtin:'Hlas prohlížeče',auto:'Automatický režim'};
+const names={gemini:'Gemini Live Translate',azure:'Azure',elevenlabs:'ElevenLabs',builtin:'Hlas prohlížeče',auto:'Automatický režim'};
 let isActive=false, fullRunning=false, validTab=false, actionBusy=false, refreshing=false, modeChanging=false;
 let tabId=null, settingsReady=false, pollTimer;
 const errors={live:'',full:'',record:''};
+const modelNames={g4:'Gemini 4 Live Translate',g35:'Gemini Live Translate 3.5'};
+const voiceHints={auto:'Hlas se snaží napodobit mluvčího z videa.',male:'Pevný mužský hlas (Charon).',female:'Pevný ženský hlas (Kore).'};
+let runningModel='';
+// Běžící dabing hlásí model, který opravdu použil (po přepnutí na zálohu to může být 3.5); jinak platí nastavení.
+function modelName(){return modelNames[(isActive||fullRunning)&&runningModel||Preferences.values.geminiModel]||modelNames.g4;}
+function renderVoice(){
+  const v=Preferences.values;if(!v||!('geminiVoice' in v))return;
+  const old=v.geminiModel==='g35',running=isActive||fullRunning;
+  const mode=!old&&['male','female'].includes(v.geminiVoice)?v.geminiVoice:'auto';
+  for(const b of $('voiceSegments').children){
+    const on=b.dataset.voice===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));
+    b.disabled=running||actionBusy||(old&&!on);
+  }
+  $('voiceHint').textContent=old?'Gemini 3.5 hlas vždy napodobuje. Pevný hlas umí jen Gemini 4, zvolíte ho v nastavení.':running?voiceHints[mode]+' Změníte ho po zastavení dabingu.':voiceHints[mode];
+  $('brandCaption').textContent=modelName().toUpperCase();
+}
 function message(id,text,error=false){const el=$(id);el.textContent=text||'';el.hidden=!text;el.classList.toggle('error',!!error);}
 function connection(text,state='idle'){
   $('connectionStatus').replaceChildren();const dot=document.createElement('i');dot.className='status-dot';$('connectionStatus').append(dot,document.createTextNode(text));document.body.dataset.session=state;
@@ -14,6 +30,7 @@ function setBtn(){
   $('fullVideoLabel').textContent=fullRunning?'Zastavit celý dabing':'Dabing celého videa';$('fullVideo').classList.toggle('on',fullRunning);
   $('fullVideo').disabled=!validTab||actionBusy||modeChanging||(isActive&&!fullRunning);
   $('recordDubbing').disabled=isActive||fullRunning||actionBusy;
+  renderVoice();
 }
 async function sendTab(type){if(!tabId)throw Error('Otevřete video na YouTube.');return chrome.tabs.sendMessage(tabId,{type});}
 async function recordingRequest(action,format){const r=await chrome.runtime.sendMessage({type:'RECORD_REQUEST',action,format});if(r?.error)throw Error(r.error);return r||{};}
@@ -38,8 +55,8 @@ async function refresh(){
     $('sourceTitle').textContent=n?.videoTitle || (youtube?'Načítám název videa…':'Otevřete video na YouTube');
     $('sourceTitle').title=n?.videoTitle||'';
     $('sourceDuration').textContent=n?.duration>0&&Number.isFinite(n.duration)?Math.floor(n.duration/60)+':'+String(Math.floor(n.duration)%60).padStart(2,'0'):'';
-    validTab=!!n;modeChanging=!!n?.changingMode;isActive=!!n?.active;fullRunning=!!f?.running;setBtn();
-    let text=!youtube?'Otevřete video na YouTube':!validTab?'Obnovte kartu YouTube':modeChanging?'Přepínám režim dabingu':fullRunning?f.phase==='starting'?'Připravuji Gemini':f.phase==='finishing'?'Dokončuji nahrávku':f.phase==='reconnecting'?'Obnovuji spojení · video pozastavené':'Gemini Live Translate 3.5 · celý dabing':isActive?n.geminiState==='connecting'?'Připojuji Gemini':(names[n.engine]||'Dabing')+' · běží':Preferences.values.geminiKey.trim()?'Připraveno k překladu':'Vložte Gemini klíč v nastavení';
+    validTab=!!n;modeChanging=!!n?.changingMode;isActive=!!n?.active;fullRunning=!!f?.running;runningModel=n?.geminiModel||'';setBtn();
+    let text=!youtube?'Otevřete video na YouTube':!validTab?'Obnovte kartu YouTube':modeChanging?'Přepínám režim dabingu':fullRunning?f.phase==='starting'?'Připravuji Gemini':f.phase==='finishing'?'Dokončuji nahrávku':f.phase==='reconnecting'?'Obnovuji spojení · video pozastavené':modelName()+' · celý dabing':isActive?n.geminiState==='connecting'?'Připojuji Gemini':(n.engine==='gemini'?modelName():names[n.engine]||'Dabing')+' · běží':Preferences.values.geminiKey.trim()?'Připraveno k překladu':'Vložte Gemini klíč v nastavení';
     connection(text,n?.error?'error':isActive&&n?.geminiState!=='connecting'?'running':fullRunning?'connecting':'idle');
     message('status',errors.live||n?.error||(!youtube?'Otevřete video na youtube.com.':!validTab?'Obnovte stránku videa (F5).':''),!!(errors.live||n?.error));
     message('fullStatus',errors.full||f?.text,!!errors.full);
@@ -55,7 +72,8 @@ async function action(kind,fn){
   finally{actionBusy=false;await refresh();setBtn();}
 }
 async function init(){
-  await Preferences.init(()=>{},text=>{errors.live=text;message('status',text,!!text);});
+  await Preferences.init(renderVoice,text=>{errors.live=text;message('status',text,!!text);});
+  for(const b of $('voiceSegments').children)b.addEventListener('click',()=>{$('gvoice').value=b.dataset.voice;void Preferences.save('gvoice').catch(()=>{});});
   settingsReady=true;$('versionLabel').textContent='v'+chrome.runtime.getManifest().version;
   $('more').addEventListener('click',async()=>{
     $('more').disabled=true;

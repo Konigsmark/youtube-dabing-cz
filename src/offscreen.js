@@ -8,6 +8,12 @@ let draining = false, lastOutputAt = 0, pendingRecording = false;
 let sessionOptions = true;
 let resumeHandle = null, inputBacklog = [], connectionTimer = null;
 let apiKeyG = null, langG = "cs", capturing = false, reconnecting = false, reconnectTimer = null, reconnectAttempts = 0;
+const MODELS = { g4: "models/gemini-4-live-translate", g35: "models/gemini-3.5-live-translate-preview" };
+const MODEL_NAMES = { g4: "Gemini 4 Live Translate", g35: "Gemini Live Translate 3.5" };
+// Hlasy rychlé volby, stejné jako v aplikaci pro Android. Pevný hlas je zdokumentovaný jen pro Gemini 4;
+// bez něj model napodobuje mluvčího z videa.
+const VOICES = { male: "Charon", female: "Kore" };
+let modelG = "g4", voiceG = "", voiceDropped = false;
 
 chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (!msg || msg.target !== "offscreen") return;
@@ -23,11 +29,12 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
 });
 
 function report(kind, text) {
-  try { chrome.runtime.sendMessage({ target: "background", type: "GEMINI_STATUS", kind, text }); } catch (e) {}
+  try { chrome.runtime.sendMessage({ target: "background", type: "GEMINI_STATUS", kind, text, model: modelG }); } catch (e) {}
 }
 
-async function start({ streamId, apiKey, lang, record, fullVideo, metadata }) {
+async function start({ streamId, apiKey, lang, record, fullVideo, metadata, model, voice }) {
   await stop();
+  modelG = model === "g35" ? "g35" : "g4"; voiceG = VOICES[voice] || ""; voiceDropped = false; sessionOptions = true;
   draining = false; lastOutputAt = 0; resumeHandle = null; inputBacklog = [];
   DubRecording.configure(metadata);
   const gum = { audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } } };
@@ -66,17 +73,7 @@ function connectWS() {
   clearTimeout(connectionTimer);
   connectionTimer = setTimeout(() => { if (socket === ws && !ready) scheduleReconnect(); }, 20000);
   ws.onopen = () => {
-    ws.send(JSON.stringify({
-      setup: {
-        model: "models/gemini-3.5-live-translate-preview",
-        outputAudioTranscription: {},
-        ...(sessionOptions ? {contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}} : {}),
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          translationConfig: { targetLanguageCode: langG || "cs", echoTargetLanguage: false }
-        }
-      }
-    }));
+    ws.send(JSON.stringify(setupMessage()));
     report("info", "WS otevřen, posílám setup");
   };
   ws.onmessage = async (ev) => {
@@ -84,9 +81,14 @@ function connectWS() {
     if (socket !== ws) return;
     let m; try { m = JSON.parse(data); } catch (e) { return; }
     if(m.error && sessionOptions && /context.?window.?compression|session.?resumption/i.test(m.error.message||"")){sessionOptions=false;resumeHandle=null;scheduleReconnect();return;}
-    if (m.error) { report("err", "API: " + safeError(m.error.message || m.error.status || "Neznámá chyba")); void stop(); return; }
+    if (m.error) {
+      const detail = m.error.message || m.error.status || "Neznámá chyba";
+      if ([500, 502, 503, 504].includes(m.error.code)) { scheduleReconnect(); return; }   // dočasná chyba služby
+      if (!ready) { refused(m.error.code || 0, detail); return; }
+      report("err", "API: " + safeError(detail)); void stop(); return;
+    }
     if (m.sessionResumptionUpdate) { const update=m.sessionResumptionUpdate; resumeHandle=update.resumable&&update.newHandle ? update.newHandle : null; }
-    if (m.setupComplete) { clearTimeout(connectionTimer); ready = true; reconnectAttempts = 0; const queued=inputBacklog; inputBacklog=[]; for(const pcm of queued) onCaptureChunk({pcm}); report("ready", "Gemini připraven, streamuji zvuk"); return; }
+    if (m.setupComplete) { clearTimeout(connectionTimer); ready = true; reconnectAttempts = 0; const queued=inputBacklog; inputBacklog=[]; for(const pcm of queued) onCaptureChunk({pcm}); report("ready", MODEL_NAMES[modelG] + " připraven, streamuji zvuk"); return; }
     if (m.goAway) { report("info", "Obnovuji spojení…"); scheduleReconnect(); return; }
     const sc = m.serverContent; if (!sc) return;
     if (sc.outputTranscription && sc.outputTranscription.text) report("transcript", sc.outputTranscription.text);
@@ -100,12 +102,76 @@ function connectWS() {
   };
   ws.onerror = () => { if(capturing) scheduleReconnect(); };
   ws.onclose = (e) => {
+    const wasReady = ready;
     ready = false;
     if(sessionOptions && /context.?window.?compression|session.?resumption/i.test(e.reason||"")){sessionOptions=false;resumeHandle=null;scheduleReconnect();return;}
-    if ([1007, 1008, 1003].includes(e.code)) { report("err", "Spojení ukončeno ("+e.code+"): "+safeError(e.reason||"Neplatné nastavení nebo oprávnění.")); void stop(); return; }
+    if ([1007, 1008, 1003].includes(e.code)) {
+      if (!wasReady && capturing) { refused(e.code, e.reason || ""); return; }
+      report("err", "Spojení ukončeno ("+e.code+"): "+safeError(e.reason||"Neplatné nastavení nebo oprávnění.")); void stop(); return;
+    }
     if (capturing) scheduleReconnect();
     else report("info", "WS zavřen: " + (e.reason || e.code));
   };
+}
+
+/* Nastavení relace podle návodu Live Translate: translationConfig a volitelný speechConfig jsou sourozenci
+ * uvnitř generationConfig, volby relace jsou na úrovni setup. */
+function setupMessage() {
+  const generationConfig = { responseModalities: ["AUDIO"] };
+  const voice = modelG === "g4" && !voiceDropped ? voiceG : "";
+  if (voice) generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } };
+  generationConfig.translationConfig = { targetLanguageCode: langG || "cs", echoTargetLanguage: false };
+  return { setup: {
+    model: MODELS[modelG],
+    outputAudioTranscription: {},
+    ...(sessionOptions ? {contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}} : {}),
+    generationConfig
+  } };
+}
+
+/* Google odmítl nastavení dřív, než relace začala (odmítnuté nastavení není placená relace).
+ * Volitelné části se odebírají po jedné a každá nejvýš jednou; nakonec zbývá dlouho ověřené Gemini 3.5. */
+function refused(code, reason) {
+  if (!capturing) return;
+  const low = String(reason || "").toLowerCase();
+  const account = /api.?key|quota|billing/.test(low);
+  const usesVoice = modelG === "g4" && voiceG && !voiceDropped;
+  const blamesVoice = usesVoice && /voice|speech/.test(low);
+  // Zpráva o hlasu často zmiňuje i model („unsupported voice for this model“); na vině je pak hlas, ne model.
+  const blamesModel = modelG === "g4" && !account && !blamesVoice && /model/.test(low)
+    && /not found|not supported|unsupported|unavailable|not available|does not exist|unknown|no access|not allowed|permission/.test(low);
+  if (blamesModel) { fallbackModel(); return; }
+  if (account || /permission/.test(low)) { report("err", "Google odmítl klíč nebo účet (" + code + "): " + safeError(reason)); void stop(); return; }
+  if (blamesVoice) { dropVoice(); return; }
+  if (resumeHandle) { resumeHandle = null; report("info", "Navázání na předchozí relaci Google odmítl; začínám novou."); retune(); return; }
+  if (usesVoice && !sessionOptions) { dropVoice(); return; }
+  if (sessionOptions) { sessionOptions = false; retune(); return; }
+  if (modelG === "g4") { fallbackModel(); return; }
+  report("err", "Spojení ukončeno (" + code + "): " + safeError(reason || "Neplatné nastavení nebo oprávnění.")); void stop();
+}
+
+function dropVoice() {
+  voiceDropped = true;
+  report("info", "Hlas „" + voiceG + "“ Google odmítl. Použit výchozí hlas (napodobení mluvčího).");
+  retune();
+}
+
+function fallbackModel() {
+  const hadVoice = voiceG && !voiceDropped;
+  modelG = "g35"; sessionOptions = true; resumeHandle = null;
+  report("info", "Gemini 4 Live Translate se nepodařilo spustit. Pokračuji s Gemini Live Translate 3.5" + (hadVoice ? ", ten hlas napodobuje podle mluvčího." : "."));
+  retune();
+}
+
+/* Nové připojení s upraveným nastavením; nepočítá se mezi pokusy o obnovu výpadku. */
+function retune() {
+  ready = false; reconnecting = true;
+  clearTimeout(connectionTimer);
+  try { if (ws) { ws.onopen = null; ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } } catch (e) {}
+  ws = null;
+  report("reconnecting", "Upravuji nastavení relace…");
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => { reconnecting = false; if (capturing) connectWS(); }, 300);
 }
 
 function safeError(text) {

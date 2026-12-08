@@ -13,7 +13,7 @@
 <symbol id="i-captions" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 10h4m4 0h4M6 14h7m3 0h2"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
 </defs></svg>
-<header class="app-header"><div class="brand"><div class="brand-mark"><svg class="icon " aria-hidden="true"><use href="#i-wave"/></svg></div><div><span class="brand-name">Youtube Dabing by (c) FK</span><span class="brand-caption">GEMINI LIVE TRANSLATE 3.5</span></div></div><button id="more" class="icon-button" aria-label="Otevřít nastavení" title="Nastavení"><svg class="icon " aria-hidden="true"><use href="#i-settings"/></svg></button></header>
+<header class="app-header"><div class="brand"><div class="brand-mark"><svg class="icon " aria-hidden="true"><use href="#i-wave"/></svg></div><div><span class="brand-name">Youtube Dabing by (c) FK</span><span class="brand-caption" id="brandCaption">GEMINI 4 LIVE TRANSLATE</span></div></div><button id="more" class="icon-button" aria-label="Otevřít nastavení" title="Nastavení"><svg class="icon " aria-hidden="true"><use href="#i-settings"/></svg></button></header>
 <main id="viewBasic">
 <div class="source-strip"><span class="youtube-mark" aria-hidden="true">▶</span><div><span class="source-label">AKTUÁLNÍ VIDEO</span><p id="sourceTitle">Otevřete video na YouTube</p></div><span class="source-duration" id="sourceDuration"></span></div>
 <section class="hero" aria-labelledby="heroTitle"><div class="hero-top"><span class="eyebrow">VIDEO BEZ JAZYKOVÝCH BARIÉR</span><span class="live-badge"><i></i> LIVE</span></div>
@@ -61,6 +61,7 @@
         <option value="vi">Vietnamština</option>
         <option value="th">Thajština</option>
       </select></div>
+<div class="voice-block"><div class="segments" id="voiceSegments" role="radiogroup" aria-label="Hlas dabingu"><button type="button" role="radio" data-voice="auto">Napodobit</button><button type="button" role="radio" data-voice="male">Mužský</button><button type="button" role="radio" data-voice="female">Ženský</button></div><p id="voiceHint" class="voice-hint" role="status"></p><select id="gvoice" hidden tabindex="-1" aria-hidden="true"><option value="auto">auto</option><option value="male">male</option><option value="female">female</option></select></div>
 <section class="live-section" aria-labelledby="liveTitle"><div class="live-heading"><div class="section-icon"><svg class="icon " aria-hidden="true"><use href="#i-wave"/></svg></div><div><h2 id="liveTitle">Dabing při sledování</h2><p>Pokračujte tam, kde právě jste.</p></div><button id="toggle" class="compact-button"><span id="toggleLabel">Spustit</span><svg class="icon " aria-hidden="true"><use href="#i-play"/></svg></button></div>
 <label class="switch-row" for="recordDubbing"><span>Ukládat i video a zvuk</span><input id="recordDubbing" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
 <p id="status" class="status" role="status" hidden></p></section>

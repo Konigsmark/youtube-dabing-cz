@@ -1,4 +1,4 @@
-> **Historický dokument (červenec 2026, verze 0.13.6).** Aktuální stav je v `STAV.md` a v `CLAUDE.md`; rozšíření je ve verzi 0.22.7.
+> **Historický dokument (červenec 2026, verze 0.13.6).** Aktuální stav je v `STAV.md` a v `CLAUDE.md`; rozšíření je ve verzi 0.23.1.
 
 # YouTube Dabing CZ — kontext projektu (handoff pro pokračování)
 

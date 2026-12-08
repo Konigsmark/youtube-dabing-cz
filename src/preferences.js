@@ -4,9 +4,10 @@ const DEFAULTS = {
   recordDubbing:false, enabled:false, targetLang:'cs', rate:1.1, pitch:1, volume:1, voiceURI:'',
   muteOriginal:true, duckVolume:.2, ttsEngine:'gemini',
   elevenKey:'', elevenVoiceId:'21m00Tcm4TlvDq8ikWAM', elevenModel:'eleven_multilingual_v2',
-  azureKey:'', azureRegion:'', azureVoice:'cs-CZ-VlastaNeural', geminiKey:'', geminiSubs:true
+  azureKey:'', azureRegion:'', azureVoice:'cs-CZ-VlastaNeural', geminiKey:'', geminiSubs:true,
+  geminiModel:'g4', geminiVoice:'auto'
 };
-const bindings={targetLang:'lang',voiceURI:'voice',rate:'rate',pitch:'pitch',volume:'volume',muteOriginal:'mute',duckVolume:'duck',enabled:'enabled',ttsEngine:'engine',elevenKey:'elevenKey',elevenVoiceId:'elevenVoice',elevenModel:'elevenModel',azureKey:'azureKey',azureRegion:'azureRegion',azureVoice:'azureVoice',geminiKey:'geminiKey',geminiSubs:'gsubs',recordDubbing:'recordDubbing'};
+const bindings={targetLang:'lang',voiceURI:'voice',rate:'rate',pitch:'pitch',volume:'volume',muteOriginal:'mute',duckVolume:'duck',enabled:'enabled',ttsEngine:'engine',elevenKey:'elevenKey',elevenVoiceId:'elevenVoice',elevenModel:'elevenModel',azureKey:'azureKey',azureRegion:'azureRegion',azureVoice:'azureVoice',geminiKey:'geminiKey',geminiSubs:'gsubs',recordDubbing:'recordDubbing',geminiModel:'gmodel',geminiVoice:'gvoice'};
 
   let values={},pending=Promise.resolve(),ready=false,changed=()=>{},report=()=>{},timer;
   const element=id=>document.getElementById(id);
@@ -48,8 +49,19 @@ const bindings={targetLang:'lang',voiceURI:'voice',rate:'rate',pitch:'pitch',vol
     }
     changed(values);
   }
+  // Text fields are written on "change", which fires only when the field loses focus. This writes whatever
+  // is typed right now, so a key pasted just before leaving the page is not lost.
+  async function flush() {
+    if(!ready)return;
+    for(const [key,id] of Object.entries(bindings)){
+      const el=element(id);if(!el||!['text','password'].includes(el.type))continue;
+      let value=el.value.trim();if(key==='azureRegion')value=value.toLowerCase();
+      if(value!==values[key])await save(id);
+    }
+    return pending;
+  }
   return {
-    get values(){return values;},save,
+    get values(){return values;},save,flush,
     async init(onChange,onError) {
       changed=onChange;report=onError;
       values=await chrome.storage.sync.get(DEFAULTS);

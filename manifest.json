@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Youtube Dabing by (c) FK",
-  "version": "0.22.7",
-  "description": "Dabuje YouTube videa do češtiny a dalších jazyků v reálném čase. Auto: titulky (Azure) nebo audio→audio (Gemini Live).",
+  "version": "0.23.1",
+  "description": "Dabuje YouTube videa do češtiny a dalších jazyků v reálném čase. Gemini 4 Live Translate s volbou hlasu.",
   "permissions": [
     "activeTab",
     "offscreen",

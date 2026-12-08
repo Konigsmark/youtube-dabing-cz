@@ -16,3 +16,18 @@ body.settings-page{width:100%;height:auto;min-height:100vh;max-height:none;overf
 .settings-page .app-footer{width:min(100%,768px);margin:0 auto;padding:20px 24px;border-top:1px solid #ffffff0c;background:transparent}
 .settings-page .settings-intro,.settings-page .setting-description,.settings-page .field small{font-size:13px}
 @media(max-width:480px){.settings-page .app-header{padding:18px}.settings-page main{padding:24px 16px}.settings-page .settings-card{padding:18px}.settings-page .language-row{gap:8px}.settings-page .language-row select{max-width:52%}.settings-page .brand-caption{font-size:8px}.settings-page .app-header>.pill{font-size:9px}}
+/* 0.23 — Aurora */
+html{background:#070912}
+body.settings-page{background:radial-gradient(circle at 85% 0%,#7c5cff66,transparent 520px),radial-gradient(circle at 0% 55%,#00d4ff2e,transparent 480px),radial-gradient(circle at 100% 100%,#ff4fd82e,transparent 520px),#070912;background-attachment:fixed}
+.settings-page .app-header{background:#07091299;border-bottom-color:#ffffff14}
+.settings-page .app-footer{border-top-color:#ffffff14}
+/* 0.23.1 — lišta s tlačítky Uložit a Zpět; drží se u spodního okraje okna. */
+.settings-actions{position:sticky;bottom:12px;z-index:3;display:flex;align-items:center;gap:12px;margin-top:24px;padding:12px 14px 12px 20px;border:1px solid #ffffff33;border-radius:24px;background:#0f1228;box-shadow:0 10px 36px #000000a6}
+.save-state{flex:1;min-width:0;font-size:13px;color:#ffffffb3}.save-state.error{color:#ffd58f}
+.action-button{height:44px;padding:0 20px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #ffffff40;border-radius:22px;background:#ffffff1f;color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
+.action-button .icon{width:18px;height:18px;stroke-width:2}
+.action-button:hover:not(:disabled){background:#ffffff33;border-color:#ffffff66}
+.action-button.primary{border-color:#ffffff40;background:var(--aurora);box-shadow:0 6px 24px #7c5cff59}
+.action-button.primary:hover:not(:disabled){background:linear-gradient(100deg,#9079ff,#3fdfff)}
+.action-button:disabled{opacity:.55}
+@media(max-width:480px){.settings-actions{flex-wrap:wrap;padding:12px}.save-state{flex-basis:100%;text-align:center}.action-button{flex:1;padding:0 12px}}
