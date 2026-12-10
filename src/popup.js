@@ -23,7 +23,7 @@ function renderVoice(){
   }
   const hint=mode==='custom'?'Vlastní hlas '+GeminiVoices.describe(v.geminiVoice)+'. Další hlasy najdete v nastavení.':voiceHints[mode];
   $('voiceHint').textContent=old?'Gemini 3.5 hlas vždy napodobuje. Pevný hlas umí jen Gemini 4, zvolíte ho v nastavení.':running?hint+' Změníte ho po zastavení dabingu.':hint;
-  renderGain();renderOriginal();
+  renderGain();renderOriginal();renderSubs();
   $('brandCaption').textContent=modelName().toUpperCase();
 }
 // Hlasitost dabingu Gemini: kroky po 3 dB, nad 0 dB zesílení s omezovačem. Platí hned, i během dabingu.
@@ -48,6 +48,12 @@ function renderOriginal(){
 function stepOriginal(delta){
   const pct=Math.max(0,Math.min(ORIG_MAX,origPct()+delta));if(pct===origPct())return;
   $('gorig').value=String(pct);renderOriginal();void Preferences.save('gorig').catch(()=>{});
+}
+// Přeložené titulky Gemini: zapnutí a velikost. Platí hned, i během dabingu.
+function renderSubs(){
+  const v=Preferences.values;if(!v||!('subSize' in v))return;
+  $('subsBlock').hidden=v.ttsEngine!=='gemini';
+  for(const b of $('subSegments').children){const on=b.dataset.size===v.subSize;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));b.disabled=!v.geminiSubs;}
 }
 function stepGain(delta){
   const db=Math.max(GAIN_MIN,Math.min(GAIN_MAX,gainDb()+delta));if(db===gainDb())return;
@@ -108,6 +114,7 @@ async function init(){
   await Preferences.init(renderVoice,text=>{errors.live=text;message('status',text,!!text);});
   $('gainDown').addEventListener('click',()=>stepGain(-GAIN_STEP));$('gainUp').addEventListener('click',()=>stepGain(GAIN_STEP));
   $('origDown').addEventListener('click',()=>stepOriginal(-ORIG_STEP));$('origUp').addEventListener('click',()=>stepOriginal(ORIG_STEP));
+  for(const b of $('subSegments').children)b.addEventListener('click',()=>{$('subsize').value=b.dataset.size;void Preferences.save('subsize').catch(()=>{});});
   for(const b of $('voiceSegments').children)b.addEventListener('click',()=>{$('gvoice').value=b.dataset.voice;void Preferences.save('gvoice').catch(()=>{});});
   settingsReady=true;$('versionLabel').textContent='v'+chrome.runtime.getManifest().version;
   $('more').addEventListener('click',async()=>{

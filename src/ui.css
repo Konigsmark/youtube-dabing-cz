@@ -151,3 +151,10 @@ body.popup:not(.settings-page) .app-footer{height:28px}
 .gain-button:disabled{color:#ffffff40;cursor:default}
 .gain-value{min-width:52px;text-align:center;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
 .switch-note{display:block;font-size:10px;color:#ffffffa6;line-height:1.6;margin-top:6px}
+/* 0.27.0: přeložené titulky v okně rozšíření */
+#subsBlock[hidden]{display:none}
+.sub-segments{grid-template-columns:repeat(4,1fr);margin-top:8px;padding:3px}
+.sub-segments button{height:26px;font-size:11px}
+/* 0.27.0: okno rozšíření o něco větší (celé, aby se nerozpadlo rozložení) */
+/* Chrome přizpůsobí okno šířce (440 → 493 px); výška musí zůstat 600 px, proto se před zvětšením dělí. */
+body.popup:not(.settings-page){zoom:1.12;height:calc(600px / 1.12);max-height:calc(100vh / 1.12)}

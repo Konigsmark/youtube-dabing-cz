@@ -5,9 +5,10 @@ const DEFAULTS = {
   muteOriginal:true, duckVolume:.2, ttsEngine:'gemini',
   elevenKey:'', elevenVoiceId:'21m00Tcm4TlvDq8ikWAM', elevenModel:'eleven_multilingual_v2',
   azureKey:'', azureRegion:'', azureVoice:'cs-CZ-VlastaNeural', geminiKey:'', geminiSubs:true,
-  geminiModel:'g4', geminiVoice:'auto', geminiGain:0, geminiOriginal:0, geminiRecordOriginal:false, geminiVoiceCut:false
+  geminiModel:'g4', geminiVoice:'auto', geminiGain:0, geminiOriginal:0, geminiRecordOriginal:false, geminiVoiceCut:false,
+  subSize:'m', subPosition:'bottom', subBackground:'semi', subColor:'yellow'
 };
-const bindings={targetLang:'lang',voiceURI:'voice',rate:'rate',pitch:'pitch',volume:'volume',muteOriginal:'mute',duckVolume:'duck',enabled:'enabled',ttsEngine:'engine',elevenKey:'elevenKey',elevenVoiceId:'elevenVoice',elevenModel:'elevenModel',azureKey:'azureKey',azureRegion:'azureRegion',azureVoice:'azureVoice',geminiKey:'geminiKey',geminiSubs:'gsubs',recordDubbing:'recordDubbing',geminiModel:'gmodel',geminiVoice:'gvoice',geminiGain:'ggain',geminiOriginal:'gorig',geminiRecordOriginal:'grecorig',geminiVoiceCut:'gvcut'};
+const bindings={targetLang:'lang',voiceURI:'voice',rate:'rate',pitch:'pitch',volume:'volume',muteOriginal:'mute',duckVolume:'duck',enabled:'enabled',ttsEngine:'engine',elevenKey:'elevenKey',elevenVoiceId:'elevenVoice',elevenModel:'elevenModel',azureKey:'azureKey',azureRegion:'azureRegion',azureVoice:'azureVoice',geminiKey:'geminiKey',geminiSubs:'gsubs',recordDubbing:'recordDubbing',geminiModel:'gmodel',geminiVoice:'gvoice',geminiGain:'ggain',geminiOriginal:'gorig',geminiRecordOriginal:'grecorig',geminiVoiceCut:'gvcut',subSize:'subsize',subPosition:'subpos',subBackground:'subbg',subColor:'subcolor'};
 
   let values={},pending=Promise.resolve(),ready=false,changed=()=>{},report=()=>{},timer;
   const element=id=>document.getElementById(id);

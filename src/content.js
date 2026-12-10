@@ -11,8 +11,14 @@
     ttsEngine: "gemini",
     elevenKey: "", elevenVoiceId: "21m00Tcm4TlvDq8ikWAM", elevenModel: "eleven_multilingual_v2",
     azureKey: "", azureRegion: "", azureVoice: "cs-CZ-VlastaNeural",
-    geminiKey: "", geminiSubs: true
+    geminiKey: "", geminiSubs: true,
+    subSize: "m", subPosition: "bottom", subBackground: "semi", subColor: "yellow"
   };
+  // Vzhled přeložených titulků Gemini (nastavení v okně rozšíření a v Nastavení).
+  const SUB_SCALE = { s: 0.8, m: 1, l: 1.25, xl: 1.5 };
+  const SUB_BACKGROUND = { none: "transparent", semi: "rgba(0,0,0,0.25)", dark: "rgba(0,0,0,0.75)" };
+  const SUB_COLOR = { yellow: "#ffeb00", white: "#ffffff" };
+  const SUB_KEYS = ["subSize", "subPosition", "subBackground", "subColor"];
   const END_TAIL_MS = 3000;   // po konci videa počkej, ať se dotáhne "ocásek" překladu do nahrávky
   const LANG_BCP = {
     cs: "cs-CZ", en: "en-US", de: "de-DE", sk: "sk-SK", pl: "pl-PL", es: "es-ES",
@@ -50,6 +56,8 @@
   chrome.storage.onChanged.addListener((c, area) => {
     if (area !== "sync") return;
     for (const k of Object.keys(c)) settings[k] = c[k].newValue ?? DEFAULTS[k];
+    if (c.geminiSubs && !settings.geminiSubs) clearSub();
+    if (SUB_KEYS.some(k => c[k]) && (gTop || gBottom)) renderSub();
     if ((c.ttsEngine || c.targetLang) && (active || wantedActive || fullVideo.run)) {
       void changeMode(true).catch(()=>{});
     }
@@ -505,6 +513,22 @@
     updateButtons();
   }
 
+  // Tlačítko „T“ vedle tlačítka DAB: zapne a vypne přeložené titulky Gemini. Vidět je jen v režimu Gemini.
+  const SBTN_ID = "dabing-cz-subsbtn";
+  function ensureSubsButton() {
+    const dab = document.getElementById(BTN_ID);
+    if (!dab || document.getElementById(SBTN_ID)) return;
+    const btn = document.createElement("button");
+    btn.id = SBTN_ID; btn.className = "ytp-button dabing-cz-button dabing-cz-subsbutton";
+    btn.innerHTML = `<span class="dabing-cz-icon"><svg height="100%" viewBox="0 0 36 36" width="100%" fill="currentColor" aria-hidden="true"><rect x="7" y="10" width="22" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"></rect><path d="M12.5 14h11v2.2h-4.3V23h-2.4v-6.8h-4.3z"></path></svg></span>`;
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      try { void chrome.storage.sync.set({ geminiSubs: !settings.geminiSubs }); } catch (err) { toast("Titulky nelze přepnout. Obnovte stránku."); }
+    });
+    dab.insertAdjacentElement("afterend", btn);
+    updateButtons();
+  }
+
   const ABTN_ID = "dabing-cz-actionbtn";
   function findActionRow() {
     const direct = Array.from(document.querySelectorAll(
@@ -552,6 +576,7 @@
   }
   function ensureUI() {
     try { ensurePlayerButton(); } catch (e) {}
+    try { ensureSubsButton(); } catch (e) {}
     try { ensureActionButton(); } catch (e) {}
     try { ensureFloatButton(); } catch (e) {}
   }
@@ -567,6 +592,14 @@
       const buttonLabel=id===BTN_ID||id===ABTN_ID?'DAB':label;
       const text=button.querySelector(selector);if(text && text.textContent!==buttonLabel)text.textContent=buttonLabel;
     }
+    const subs=document.getElementById(SBTN_ID);
+    if(subs){
+      const on=!!settings.geminiSubs,tipSubs=on?'Skrýt přeložené titulky':'Zobrazit přeložené titulky';
+      subs.hidden=(activeEngine||settings.ttsEngine)!=='gemini';
+      // Styl lišty má display s !important; skrytí ho musí přebít.
+      if(subs.hidden)subs.style.setProperty('display','none','important');else subs.style.removeProperty('display');
+      subs.classList.toggle('dabing-cz-active',on);subs.title=tipSubs;subs.setAttribute('aria-label',tipSubs);subs.setAttribute('aria-pressed',String(on));
+    }
   }
 
   let subHost = null;
@@ -578,8 +611,12 @@
     if (!gTop && !gBottom) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "dabing-cz-subs"; }
     if (el.parentElement !== host) host.appendChild(el);
-    let fontSize = Math.min(36, Math.max(18, host.clientWidth * 0.027));
+    const scale = SUB_SCALE[settings.subSize] || 1;
+    let fontSize = Math.round(Math.min(36, Math.max(18, host.clientWidth * 0.027)) * scale);
     el.style.fontSize = fontSize + "px";
+    el.style.bottom = settings.subPosition === "high" ? "22%" : "78px";
+    el.style.background = SUB_BACKGROUND[settings.subBackground] || SUB_BACKGROUND.semi;
+    el.style.color = SUB_COLOR[settings.subColor] || SUB_COLOR.yellow;
     const latest = gTop || gBottom;
     el.textContent = latest;
     const fits = (lines) => {
