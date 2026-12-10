@@ -31,3 +31,4 @@ body.settings-page{background:radial-gradient(circle at 85% 0%,#7c5cff66,transpa
 .action-button.primary:hover:not(:disabled){background:linear-gradient(100deg,#9079ff,#3fdfff)}
 .action-button:disabled{opacity:.55}
 @media(max-width:480px){.settings-actions{flex-wrap:wrap;padding:12px}.save-state{flex-basis:100%;text-align:center}.action-button{flex:1;padding:0 12px}}
+.settings-page .switch-note{font-size:13px}

@@ -3,6 +3,15 @@
 let ws = null, ready = false, captureStream = null;
 let inCtx = null, workletNode = null, srcNode = null;
 let outCtx = null, nextTime = 0, outGain = null;
+// Hlasitost poslechu: outGain (nahrávka ho odebírá beze změny) → listenGain → limiter → reproduktory.
+let listenGain = null, limiter = null, gainDbG = 0;
+const GAIN_MIN_DB = -24, GAIN_MAX_DB = 12;
+// Původní zvuk pod dabingem: záchyt karty ji v Chrome ztlumí, tady se vrací zeslabený do reproduktorů.
+// Do Gemini jde dál v plné síle. origRec ho volitelně přimíchá do nahrávky ve stejné síle jako poslech.
+let origSrc = null, origGain = null, origRec = null, recordTap = null, origPctG = 0;
+const ORIG_MAX_PCT = 50;
+// Utlumení řeči v originálu (VoiceCut níže): stereo = odečtení středu, mono = potlačení pásma řeči.
+let voiceCut = null, voiceCutG = false;
 let srcRate = 48000;
 let draining = false, lastOutputAt = 0, pendingRecording = false;
 let sessionOptions = true;
@@ -10,9 +19,8 @@ let resumeHandle = null, inputBacklog = [], connectionTimer = null;
 let apiKeyG = null, langG = "cs", capturing = false, reconnecting = false, reconnectTimer = null, reconnectAttempts = 0;
 const MODELS = { g4: "models/gemini-4-live-translate", g35: "models/gemini-3.5-live-translate-preview" };
 const MODEL_NAMES = { g4: "Gemini 4 Live Translate", g35: "Gemini Live Translate 3.5" };
-// Hlasy rychlé volby, stejné jako v aplikaci pro Android. Pevný hlas je zdokumentovaný jen pro Gemini 4;
+// Hlasy jsou v gemini-voices.js, stejné jako v aplikaci pro Android. Pevný hlas je zdokumentovaný jen pro Gemini 4;
 // bez něj model napodobuje mluvčího z videa.
-const VOICES = { male: "Charon", female: "Kore" };
 let modelG = "g4", voiceG = "", voiceDropped = false;
 
 chrome.runtime.onMessage.addListener((msg, sender, send) => {
@@ -21,10 +29,13 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
   if (msg.type === 'GEMINI_OFFSCREEN_ARM') {
     (async () => {
       if (!ready || !outCtx || !captureStream || !pendingRecording) throw Error('Překladač není připraven k nahrávání.');
-      await DubRecording.begin(outCtx, outGain, captureStream); pendingRecording = false; return {ok:true};
+      await DubRecording.begin(outCtx, recordTap || outGain, captureStream); pendingRecording = false; return {ok:true};
     })().then(send).catch(e => send({error:e.message})); return true;
   }
   if (msg.type === "GEMINI_OFFSCREEN_FINISH") { finishFullVideo().then(() => send({ok:true})).catch(e => send({error:e.message})); return true; }
+  if (msg.type === "GEMINI_OFFSCREEN_GAIN") { setListenGain(msg.db); send?.({ok:true, db:gainDbG}); return; }
+  if (msg.type === "GEMINI_OFFSCREEN_ORIGINAL") { setOriginal(msg.pct); send?.({ok:true, pct:origPctG}); return; }
+  if (msg.type === "GEMINI_OFFSCREEN_VOICECUT") { voiceCutG = !!msg.on; voiceCut?.set(voiceCutG); send?.({ok:true, on:voiceCutG}); return; }
   if (msg.type === "GEMINI_OFFSCREEN_STOP") { stop().then(() => send({ok:true})).catch(e => send({error:String(e)})); return true; }
 });
 
@@ -32,9 +43,9 @@ function report(kind, text) {
   try { chrome.runtime.sendMessage({ target: "background", type: "GEMINI_STATUS", kind, text, model: modelG }); } catch (e) {}
 }
 
-async function start({ streamId, apiKey, lang, record, fullVideo, metadata, model, voice }) {
+async function start({ streamId, apiKey, lang, record, fullVideo, metadata, model, voice, gain, original, recordOriginal, voiceCut: cut }) {
   await stop();
-  modelG = model === "g35" ? "g35" : "g4"; voiceG = VOICES[voice] || ""; voiceDropped = false; sessionOptions = true;
+  modelG = model === "g35" ? "g35" : "g4"; voiceG = GeminiVoices.resolve(voice); voiceDropped = false; sessionOptions = true;
   draining = false; lastOutputAt = 0; resumeHandle = null; inputBacklog = [];
   DubRecording.configure(metadata);
   const gum = { audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } } };
@@ -54,10 +65,28 @@ async function start({ streamId, apiKey, lang, record, fullVideo, metadata, mode
   outCtx = new AudioContext();
   try { await outCtx.resume(); } catch (e) {}
   nextTime = 0;
-  outGain = outCtx.createGain(); outGain.gain.value = 1; outGain.connect(outCtx.destination);
+  outGain = outCtx.createGain(); outGain.gain.value = 1;
+  gainDbG = clampDb(gain);
+  listenGain = outCtx.createGain(); listenGain.gain.value = dbToGain(gainDbG);
+  // Omezovač: zesílený hlas nepřekročí -1 dBFS, takže nechrčí. Pod tou hranicí zvuk nemění.
+  limiter = outCtx.createDynamicsCompressor();
+  limiter.threshold.value = -1; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.25;
+  outGain.connect(listenGain); listenGain.connect(limiter); limiter.connect(outCtx.destination);
+  origPctG = clampPct(original);
+  origSrc = outCtx.createMediaStreamSource(captureStream);
+  origGain = outCtx.createGain(); origGain.gain.value = origPctG / 100;
+  voiceCutG = !!cut;
+  voiceCut = VoiceCut.create(outCtx, origSrc, voiceCutG, method => report("info", VoiceCut.describe(method)));
+  voiceCut.output.connect(origGain); origGain.connect(limiter);
+  recordTap = outGain;
+  if (record && recordOriginal) {
+    recordTap = outCtx.createGain(); recordTap.gain.value = 1;
+    origRec = outCtx.createGain(); origRec.gain.value = origPctG / 100;
+    outGain.connect(recordTap); voiceCut.output.connect(origRec); origRec.connect(recordTap);
+  }
 
   pendingRecording = !!(record && fullVideo);
-  if (record && !fullVideo) await DubRecording.begin(outCtx, outGain, captureStream);
+  if (record && !fullVideo) await DubRecording.begin(outCtx, recordTap, captureStream);
   if (!record) DubRecording.startSubtitles(outCtx);
 
   apiKeyG = apiKey; langG = lang || "cs";
@@ -174,6 +203,37 @@ function retune() {
   reconnectTimer = setTimeout(() => { reconnecting = false; if (capturing) connectWS(); }, 300);
 }
 
+function clampDb(db) {
+  const value = Math.round(Number(db) || 0);
+  return Math.max(GAIN_MIN_DB, Math.min(GAIN_MAX_DB, value));
+}
+function dbToGain(db) { return Math.pow(10, db / 20); }
+
+/* Změna hlasitosti během dabingu: plynule za zlomek sekundy, bez lupnutí. Nahrávku neovlivní. */
+function setListenGain(db) {
+  gainDbG = clampDb(db);
+  if (!listenGain || !outCtx) return;
+  const now = outCtx.currentTime;
+  try { listenGain.gain.cancelScheduledValues(now); listenGain.gain.setTargetAtTime(dbToGain(gainDbG), now, 0.04); }
+  catch (e) { listenGain.gain.value = dbToGain(gainDbG); }
+}
+
+function clampPct(pct) {
+  const value = Math.round(Number(pct) || 0);
+  return Math.max(0, Math.min(ORIG_MAX_PCT, value));
+}
+
+/* Síla původního zvuku pod dabingem, plynule jako hlasitost dabingu. Přimíchaný originál v nahrávce jde stejně. */
+function setOriginal(pct) {
+  origPctG = clampPct(pct);
+  if (!outCtx) return;
+  const now = outCtx.currentTime;
+  for (const node of [origGain, origRec]) if (node) {
+    try { node.gain.cancelScheduledValues(now); node.gain.setTargetAtTime(origPctG / 100, now, 0.04); }
+    catch (e) { node.gain.value = origPctG / 100; }
+  }
+}
+
 function safeError(text) {
   let value = String(text);
   if (apiKeyG) value = value.split(apiKeyG).join("[skryto]");
@@ -241,6 +301,13 @@ async function stop() {
   if (typeof DubRecording !== "undefined") { try { await DubRecording.finish(); } catch (e) { recordingError = e; report("err", "Uložení: " + e.message); } }
   if (captureStream) { captureStream.getTracks().forEach((t) => t.stop()); captureStream = null; }
   try { if (outGain) outGain.disconnect(); } catch (e) {} outGain = null;
+  try { if (listenGain) listenGain.disconnect(); } catch (e) {} listenGain = null;
+  try { if (limiter) limiter.disconnect(); } catch (e) {} limiter = null;
+  try { if (voiceCut) voiceCut.dispose(); } catch (e) {} voiceCut = null;
+  try { if (origSrc) origSrc.disconnect(); } catch (e) {} origSrc = null;
+  try { if (origGain) origGain.disconnect(); } catch (e) {} origGain = null;
+  try { if (origRec) origRec.disconnect(); } catch (e) {} origRec = null;
+  try { if (recordTap && recordTap !== outGain) recordTap.disconnect(); } catch (e) {} recordTap = null;
   try { if (workletNode) workletNode.disconnect(); } catch (e) {} workletNode = null;
   try { if (srcNode) srcNode.disconnect(); } catch (e) {}
   try { if (inCtx) await inCtx.close(); } catch (e) {} inCtx = null;

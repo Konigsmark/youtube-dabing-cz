@@ -108,7 +108,7 @@ async function startGemini(msg, sender) {
   if (!tabId) return { error: "Není ID karty" };
   if (!msg.apiKey) return { error: "Chybí Gemini API klíč" };
   const metadata = await VideoTitle.translate(msg.title, msg.lang || "cs", msg.apiKey);
-  const recordingSettings = await chrome.storage.sync.get({recordDubbing:false,geminiModel:'g4',geminiVoice:'auto'});
+  const recordingSettings = await chrome.storage.sync.get({recordDubbing:false,geminiModel:'g4',geminiVoice:'auto',geminiGain:0,geminiOriginal:0,geminiRecordOriginal:false,geminiVoiceCut:false});
   await stopGemini();                                  // pošli stop -> offscreen uloží soubory
   await new Promise((r) => setTimeout(r, 400));
   await new Promise((r) => setTimeout(r, 350));
@@ -122,10 +122,20 @@ async function startGemini(msg, sender) {
     streamId = await getStreamId(tabId);
   }
   geminiTabId = tabId;
-  const started = await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, model: recordingSettings.geminiModel, voice: recordingSettings.geminiVoice, metadata, fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing });
+  const started = await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_START", streamId, apiKey: msg.apiKey, lang: msg.lang, model: recordingSettings.geminiModel, voice: recordingSettings.geminiVoice, gain: recordingSettings.geminiGain, original: recordingSettings.geminiOriginal, recordOriginal: recordingSettings.geminiRecordOriginal, voiceCut: recordingSettings.geminiVoiceCut, metadata, fullVideo: !!msg.fullVideo, record: msg.fullVideo || recordingSettings.recordDubbing });
   if (started?.error) throw Error(started.error);
   return { ok: true };
 }
+// Hlasitost dabingu se mění i během běhu: offscreen nemá přístup k úložišti, pozadí mu změnu předá.
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'sync' || !(changes.geminiGain || changes.geminiOriginal || changes.geminiVoiceCut)) return;
+  try {
+    if (!await hasOffscreen()) return;
+    if (changes.geminiGain) await chrome.runtime.sendMessage({ target: 'offscreen', type: 'GEMINI_OFFSCREEN_GAIN', db: changes.geminiGain.newValue ?? 0 });
+    if (changes.geminiOriginal) await chrome.runtime.sendMessage({ target: 'offscreen', type: 'GEMINI_OFFSCREEN_ORIGINAL', pct: changes.geminiOriginal.newValue ?? 0 });
+    if (changes.geminiVoiceCut) await chrome.runtime.sendMessage({ target: 'offscreen', type: 'GEMINI_OFFSCREEN_VOICECUT', on: !!changes.geminiVoiceCut.newValue });
+  } catch (e) {}
+});
 async function stopGemini() {
   // offscreen NEcháme žít, aby se stihla uložit nahrávka; dokument zavřeme až při dalším startu
   try { if (await hasOffscreen()) await chrome.runtime.sendMessage({ target: "offscreen", type: "GEMINI_OFFSCREEN_STOP" }); } catch (e) {}

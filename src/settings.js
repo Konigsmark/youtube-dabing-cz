@@ -1,4 +1,9 @@
 const $=id=>document.getElementById(id);
+function formatDb(db){return db===0?'0 dB':(db>0?'+':'−')+Math.abs(db)+' dB';}
+// Dalších 28 hlasů Gemini 4 (Charon a Kore jsou výše jako Mužský a Ženský). Musí být v seznamu dřív, než se načte uložená volba.
+function fillGeminiVoices(){
+  for(const v of GeminiVoices.list())if(v.id!==GeminiVoices.MALE&&v.id!==GeminiVoices.FEMALE)$('gvoiceMore').append(new Option(v.label,v.id));
+}
 function status(text,error=false){$('settingsStatus').textContent=text;$('settingsStatus').hidden=!text;$('settingsStatus').classList.toggle('error',error);}
 function render(){
   const e=$('engine').value;
@@ -7,7 +12,7 @@ function render(){
   $('voiceNote').textContent=old?'Gemini 3.5 hlas vždy napodobuje podle mluvčího. Pevný hlas umí jen Gemini 4.':'Pevný hlas platí pro celé video. Když ho Google odmítne, dabing pokračuje s napodobením mluvčího.';
   $('brandCaption').textContent=(old?'Gemini Live Translate 3.5':'Gemini 4 Live Translate').toUpperCase();
   $('ttsSettings').hidden=e==='gemini';$('pitchField').hidden=!['builtin','auto'].includes(e);
-  for(const[range,output,f]of[['rate','rateVal',v=>v.toFixed(1)+'×'],['pitch','pitchVal',v=>v.toFixed(1)],['volume','volVal',v=>Math.round(v*100)+' %'],['duck','duckVal',v=>Math.round(v*100)+' %']])$(output).textContent=f(Number($(range).value));
+  for(const[range,output,f]of[['rate','rateVal',v=>v.toFixed(1)+'×'],['pitch','pitchVal',v=>v.toFixed(1)],['volume','volVal',v=>Math.round(v*100)+' %'],['duck','duckVal',v=>Math.round(v*100)+' %'],['ggain','ggainVal',formatDb],['gorig','gorigVal',v=>v?Math.round(v)+' %':'vypnuto']])$(output).textContent=f(Number($(range).value));
 }
 function fillVoices(){
   const selected=Preferences.values.voiceURI,voices=window.speechSynthesis?.getVoices()||[];
@@ -17,6 +22,7 @@ function fillVoices(){
   $('voice').value=selected||'';
 }
 async function init(){
+  fillGeminiVoices();
   await Preferences.init(render,text=>status(text,!!text));fillVoices();
   $('versionLabel').textContent='v'+chrome.runtime.getManifest().version;
   if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fillVoices;

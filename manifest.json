@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Youtube Dabing by (c) FK",
-  "version": "0.23.1",
+  "version": "0.26.0",
   "description": "Dabuje YouTube videa do češtiny a dalších jazyků v reálném čase. Gemini 4 Live Translate s volbou hlasu.",
   "permissions": [
     "activeTab",

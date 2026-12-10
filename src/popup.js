@@ -6,19 +6,52 @@ let tabId=null, settingsReady=false, pollTimer;
 const errors={live:'',full:'',record:''};
 const modelNames={g4:'Gemini 4 Live Translate',g35:'Gemini Live Translate 3.5'};
 const voiceHints={auto:'Hlas se snaží napodobit mluvčího z videa.',male:'Pevný mužský hlas (Charon).',female:'Pevný ženský hlas (Kore).'};
+// Hrubý odhad ceny živého překladu vč. DPH, stejný pro oba modely a stejný jako v aplikaci pro Android.
+const KC_PER_MINUTE=1, GAIN_STEP=3, GAIN_MIN=-24, GAIN_MAX=12, ORIG_STEP=5, ORIG_MAX=50;
+function price(seconds){return seconds>0?' · asi '+Math.max(1,Math.round(seconds/60*KC_PER_MINUTE))+' Kč':'';}
+function formatDb(db){return db===0?'0 dB':(db>0?'+':'−')+Math.abs(db)+' dB';}
 let runningModel='';
 // Běžící dabing hlásí model, který opravdu použil (po přepnutí na zálohu to může být 3.5); jinak platí nastavení.
 function modelName(){return modelNames[(isActive||fullRunning)&&runningModel||Preferences.values.geminiModel]||modelNames.g4;}
 function renderVoice(){
   const v=Preferences.values;if(!v||!('geminiVoice' in v))return;
   const old=v.geminiModel==='g35',running=isActive||fullRunning;
-  const mode=!old&&['male','female'].includes(v.geminiVoice)?v.geminiVoice:'auto';
+  const mode=old?'auto':GeminiVoices.mode(v.geminiVoice);
   for(const b of $('voiceSegments').children){
     const on=b.dataset.voice===mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));
     b.disabled=running||actionBusy||(old&&!on);
   }
-  $('voiceHint').textContent=old?'Gemini 3.5 hlas vždy napodobuje. Pevný hlas umí jen Gemini 4, zvolíte ho v nastavení.':running?voiceHints[mode]+' Změníte ho po zastavení dabingu.':voiceHints[mode];
+  const hint=mode==='custom'?'Vlastní hlas '+GeminiVoices.describe(v.geminiVoice)+'. Další hlasy najdete v nastavení.':voiceHints[mode];
+  $('voiceHint').textContent=old?'Gemini 3.5 hlas vždy napodobuje. Pevný hlas umí jen Gemini 4, zvolíte ho v nastavení.':running?hint+' Změníte ho po zastavení dabingu.':hint;
+  renderGain();renderOriginal();
   $('brandCaption').textContent=modelName().toUpperCase();
+}
+// Hlasitost dabingu Gemini: kroky po 3 dB, nad 0 dB zesílení s omezovačem. Platí hned, i během dabingu.
+// Čte se ze skrytého pole: ukazuje uloženou hodnotu i stisk, který se ještě ukládá (rychlé klikání se tak nesčítá špatně).
+function gainDb(){return Math.max(GAIN_MIN,Math.min(GAIN_MAX,Math.round(Number($('ggain').value)||0)));}
+function renderGain(){
+  const v=Preferences.values;if(!v||!('geminiGain' in v))return;
+  const db=gainDb();$('gainRow').hidden=v.ttsEngine!=='gemini';
+  $('gainValue').textContent=formatDb(db);$('gainValue').title=db>0?'Zesíleno nad původní hlasitost Gemini':db<0?'Ztišeno pod původní hlasitost Gemini':'Původní hlasitost Gemini';
+  $('gainDown').disabled=db<=GAIN_MIN;$('gainUp').disabled=db>=GAIN_MAX;
+}
+// Původní zvuk pod dabingem: 0 % (jen dabing) až 50 %, kroky po 5 %. Platí hned, i během dabingu.
+function origPct(){return Math.max(0,Math.min(ORIG_MAX,Math.round(Number($('gorig').value)||0)));}
+function renderOriginal(){
+  const v=Preferences.values;if(!v||!('geminiOriginal' in v))return;
+  const pct=origPct();$('origRow').hidden=v.ttsEngine!=='gemini';
+  // Utlumení řeči má smysl, jen když originál hraje.
+  $('vcutRow').hidden=v.ttsEngine!=='gemini'||!pct;
+  $('origValue').textContent=pct?pct+' %':'vypnuto';$('origValue').title=pct?'Původní zvuk videa hraje potichu pod dabingem':'Slyšíte jen dabing';
+  $('origDown').disabled=pct<=0;$('origUp').disabled=pct>=ORIG_MAX;
+}
+function stepOriginal(delta){
+  const pct=Math.max(0,Math.min(ORIG_MAX,origPct()+delta));if(pct===origPct())return;
+  $('gorig').value=String(pct);renderOriginal();void Preferences.save('gorig').catch(()=>{});
+}
+function stepGain(delta){
+  const db=Math.max(GAIN_MIN,Math.min(GAIN_MAX,gainDb()+delta));if(db===gainDb())return;
+  $('ggain').value=String(db);renderGain();void Preferences.save('ggain').catch(()=>{});
 }
 function message(id,text,error=false){const el=$(id);el.textContent=text||'';el.hidden=!text;el.classList.toggle('error',!!error);}
 function connection(text,state='idle'){
@@ -56,7 +89,7 @@ async function refresh(){
     $('sourceTitle').title=n?.videoTitle||'';
     $('sourceDuration').textContent=n?.duration>0&&Number.isFinite(n.duration)?Math.floor(n.duration/60)+':'+String(Math.floor(n.duration)%60).padStart(2,'0'):'';
     validTab=!!n;modeChanging=!!n?.changingMode;isActive=!!n?.active;fullRunning=!!f?.running;runningModel=n?.geminiModel||'';setBtn();
-    let text=!youtube?'Otevřete video na YouTube':!validTab?'Obnovte kartu YouTube':modeChanging?'Přepínám režim dabingu':fullRunning?f.phase==='starting'?'Připravuji Gemini':f.phase==='finishing'?'Dokončuji nahrávku':f.phase==='reconnecting'?'Obnovuji spojení · video pozastavené':modelName()+' · celý dabing':isActive?n.geminiState==='connecting'?'Připojuji Gemini':(n.engine==='gemini'?modelName():names[n.engine]||'Dabing')+' · běží':Preferences.values.geminiKey.trim()?'Připraveno k překladu':'Vložte Gemini klíč v nastavení';
+    let text=!youtube?'Otevřete video na YouTube':!validTab?'Obnovte kartu YouTube':modeChanging?'Přepínám režim dabingu':fullRunning?f.phase==='starting'?'Připravuji Gemini':f.phase==='finishing'?'Dokončuji nahrávku':f.phase==='reconnecting'?'Obnovuji spojení · video pozastavené':modelName()+' · celý dabing'+price(n?.geminiSeconds):isActive?n.geminiState==='connecting'?'Připojuji Gemini':n.engine==='gemini'?modelName()+' · běží'+price(n.geminiSeconds):(names[n.engine]||'Dabing')+' · běží':Preferences.values.geminiKey.trim()?'Připraveno k překladu':'Vložte Gemini klíč v nastavení';
     connection(text,n?.error?'error':isActive&&n?.geminiState!=='connecting'?'running':fullRunning?'connecting':'idle');
     message('status',errors.live||n?.error||(!youtube?'Otevřete video na youtube.com.':!validTab?'Obnovte stránku videa (F5).':''),!!(errors.live||n?.error));
     message('fullStatus',errors.full||f?.text,!!errors.full);
@@ -73,6 +106,8 @@ async function action(kind,fn){
 }
 async function init(){
   await Preferences.init(renderVoice,text=>{errors.live=text;message('status',text,!!text);});
+  $('gainDown').addEventListener('click',()=>stepGain(-GAIN_STEP));$('gainUp').addEventListener('click',()=>stepGain(GAIN_STEP));
+  $('origDown').addEventListener('click',()=>stepOriginal(-ORIG_STEP));$('origUp').addEventListener('click',()=>stepOriginal(ORIG_STEP));
   for(const b of $('voiceSegments').children)b.addEventListener('click',()=>{$('gvoice').value=b.dataset.voice;void Preferences.save('gvoice').catch(()=>{});});
   settingsReady=true;$('versionLabel').textContent='v'+chrome.runtime.getManifest().version;
   $('more').addEventListener('click',async()=>{

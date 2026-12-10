@@ -26,6 +26,9 @@
   let settings = { ...DEFAULTS };
   let active = false;
   let geminiError = "", geminiState = "idle", geminiModel = "";
+  // Začátek placené relace Gemini (první „připraven“) pro odhad ceny v okně rozšíření.
+  let geminiStartedAt = 0;
+  function geminiSeconds() { return (active || fullVideo.run) && geminiStartedAt ? Math.round((Date.now() - geminiStartedAt) / 1000) : 0; }
   let video = null, prevVolume = null, injected = false;
   let activeEngine = null;   // skutečně použitý engine (kvůli režimu "auto")
   const ENGINE_NAMES = {gemini:'Gemini Live Translate',auto:'Automaticky podle titulků',azure:'Azure',elevenlabs:'ElevenLabs',builtin:'Hlas prohlížeče'};
@@ -62,7 +65,7 @@
   chrome.runtime.onMessage.addListener((msg, _s, send) => {
     if (msg?.type === 'DABING_FULL_START') {
       if (active || changingMode || wantedActive || fullVideo.run) { send({error:'Nejdřív zastav současný dabing.'}); return; }
-      geminiError = ""; geminiState = "connecting"; geminiModel = "";
+      geminiError = ""; geminiState = "connecting"; geminiModel = ""; geminiStartedAt = 0;
       const work=fullVideo.start();fullStartWork=work;
       work.then(()=>send({ok:true,active})).catch(e=>{fullVideo.text=e.message;send({error:e.message});}).finally(()=>{if(fullStartWork===work)fullStartWork=null;});return true;
     }
@@ -70,11 +73,11 @@
     if (msg?.type === 'DABING_FULL_CANCEL') { changeMode(false).then(()=>send({ok:true})).catch(e=>send({error:e.message})); return true; }
 
     if (msg && msg.type === "DABING_TOGGLE") { toggle().then(() => send({active})).catch(e=>send({active,error:e.message})); return true; }
-    if (msg && msg.type === "DABING_STATUS") { send({ active, changingMode, selectedEngine:settings.ttsEngine, videoId: getVideoId(), error: geminiError, engine: activeEngine, geminiState, geminiModel, videoTitle: getVideoTitle(), duration: video?.duration || 0 }); return; }
+    if (msg && msg.type === "DABING_STATUS") { send({ active, changingMode, selectedEngine:settings.ttsEngine, videoId: getVideoId(), error: geminiError, engine: activeEngine, geminiState, geminiModel, geminiSeconds: geminiSeconds(), videoTitle: getVideoTitle(), duration: video?.duration || 0 }); return; }
     if (msg && msg.type === "DABING_GEMINI_STATUS") {
       if (activeEngine !== 'gemini' && !fullVideo.run) return;
       if (msg.model) geminiModel = msg.model;
-      if (msg.kind === "ready") geminiState = "ready";
+      if (msg.kind === "ready") { geminiState = "ready"; if (!geminiStartedAt) geminiStartedAt = Date.now(); }
       if (msg.kind === "reconnecting") geminiState = "connecting";
       if (msg.kind === "err") geminiState = "error";
       const wasFull=!!fullVideo.run;fullVideo.signal(msg.kind, msg.text);
@@ -379,7 +382,7 @@
   }
 
   async function enableGemini() {
-    attachVideo();geminiError='';geminiState='connecting';geminiModel='';active=true;updateButtons();
+    attachVideo();geminiError='';geminiState='connecting';geminiModel='';geminiStartedAt=0;active=true;updateButtons();
     const resp=await chrome.runtime.sendMessage({type:'GEMINI_START',title:getVideoTitle(),apiKey:settings.geminiKey,lang:settings.targetLang});
     if(!resp || resp.error){
       const error=resp?.error||'Služba nepotvrdila spuštění.';
